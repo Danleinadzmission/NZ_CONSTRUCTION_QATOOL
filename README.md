@@ -22,7 +22,14 @@ Mobile-first quality assurance and H&S app for NZ commercial construction. Build
 
 ## Tech stack
 
-To be decided. See `CLAUDE.md`.
+- Next.js + React, TypeScript, Tailwind CSS (installable web app)
+- Supabase (Postgres, auth, storage), Sydney region
+- Vercel hosting
+- Resend (email) and Twilio (text messages)
+- Claude API (AI QA builder)
+- Vitest and Playwright (testing)
+
+Full details in [`CLAUDE.md`](CLAUDE.md).
 
 ## Getting started
 

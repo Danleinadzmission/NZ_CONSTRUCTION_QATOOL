@@ -228,7 +228,7 @@ Every feature works on every screen size.
 ## Open questions
 
 - [ ] Platform: confirm starting as a responsive installable web app (PWA), and whether native apps are needed later
-- [ ] Tech stack and hosting (NZ or Australian data hosting?)
+- [x] Tech stack: Next.js + TypeScript, Supabase (Sydney), Vercel, Resend, Twilio, Claude API, Vitest, Playwright (see `CLAUDE.md`)
 - [ ] Pricing: per company, per project or per user?
 - [ ] Which councils to design the evidence pack around first?
 - [ ] Integrations: Procore, Microsoft 365, Google Drive, email provider, SMS provider
