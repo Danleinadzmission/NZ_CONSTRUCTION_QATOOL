@@ -33,12 +33,36 @@ Wireframes: https://www.figma.com/design/HjXy4o5H41HoAAN5cOi5Pc (page "Desktop â
 
 - Node.js (LTS) with npm
 - Git
-- Supabase CLI
+- Docker Desktop (runs the local Supabase database; the Supabase CLI itself installs with `npm install`)
 - A free Supabase account and a free Vercel account (Resend, Twilio and Claude API accounts are needed later, at the stages that use them)
 
 ### Common commands
 
-> Fill these in during stage 1 once the project exists (dev server, tests, lint, database migrations).
+| Task | Command |
+| --- | --- |
+| Start the local database (Docker must be running) | `npm run db:start` |
+| Stop the local database | `npm run db:stop` |
+| Reset the database (re-runs all migrations and `supabase/seed.sql`) | `npm run db:reset` |
+| New migration | `npm run db:new -- <name>` (creates `supabase/migrations/<timestamp>_<name>.sql`) |
+| Dev server (http://localhost:3000) | `npm run dev` |
+| Tests (needs the local database running) | `npm test` (or `npm run test:watch`) |
+| Lint | `npm run lint` |
+| Type-check | `npx tsc --noEmit` |
+| Production build | `npm run build` |
+
+Local services: Supabase API http://127.0.0.1:54421, Studio http://127.0.0.1:54423, Mailpit (test emails) http://127.0.0.1:54424. Supabase ports are 544xx, not the default 543xx, because Windows reserves 54225â€“54324 on this machine.
+
+Seed logins (password `password123`): `admin@kauri.test` (company admin), `manager@kauri.test` (construction manager on Ponsonby), `sub@kauri.test` (subcontractor guest on Hamilton), `other@other.test` (admin of a second company).
+
+### Code layout
+
+- `src/app/(auth)/`: log in, sign up, forgot and reset password, and their server actions
+- `src/app/(app)/`: logged-in pages inside the app shell (sidebar on laptop, bottom navigation on phone)
+- `src/lib/supabase/`: Supabase clients. `src/proxy.ts` refreshes the session and redirects logged-out visitors
+- `src/lib/data.ts`: server-side data helpers (current user, my projects, memberships)
+- `supabase/migrations/`: schema and RLS policies. `supabase/seed.sql`: local dev data
+- `tests/`: Vitest tests, including RLS tests that run against the local database
+- Next.js 16 has breaking changes from older versions (e.g. `middleware` is now `proxy`). Check `node_modules/next/dist/docs/` before using a Next.js API
 
 ## How we build
 
