@@ -9,16 +9,36 @@ Wireframes: https://www.figma.com/design/HjXy4o5H41HoAAN5cOi5Pc (page "Desktop â
 
 ## Tech stack
 
-> TODO: decide before stage 1. Update this section once chosen.
+- **App type:** responsive web app, installable on the home screen (PWA) for phone, tablet and laptop. Online only.
+- **Language:** TypeScript (strict mode). The owner knows JavaScript but is new to TypeScript: keep types simple and readable, and avoid clever type tricks.
+- **Framework:** Next.js (App Router) with React.
+- **Styling:** Tailwind CSS. Mobile-first layouts.
+- **Database, auth and storage:** Supabase, Sydney region (ap-southeast-2).
+  - Postgres database. Every schema change is a migration file in `supabase/migrations/`, made with the Supabase CLI. Never change the database by hand.
+  - Permissions enforced with row-level security (RLS) policies, not just in the UI.
+  - Auth: email and password, plus Microsoft and Google sign-in.
+  - Photos and documents in Supabase Storage.
+- **Hosting:** Vercel, deployed automatically from GitHub.
+- **Email:** Resend (reminders, exports, invites).
+- **Text messages:** Twilio (reminders).
+- **PDF exports:** generated on the server (e.g. React-PDF).
+- **AI:** Claude API (drafting QA sheets from specs and drawings).
+- **Testing:** Vitest for unit tests (business rules, permissions, progress roll-up, locking). Playwright for end-to-end tests of key flows, added from stage 3.
 
-- App type: responsive web app, installable as a PWA (phone, tablet, laptop)
-- Frontend: TBD
-- Backend / API: TBD
-- Database: TBD
-- Auth: TBD (email + password, plus Microsoft and Google sign-in)
-- File and photo storage: TBD
-- Hosting: TBD (prefer NZ or Australian data hosting)
-- Email and SMS providers: TBD
+### Secrets
+
+- API keys live in `.env.local`, which is never committed. Keep `.env.example` up to date with the variable names and no values.
+
+### Setup the owner installs once
+
+- Node.js (LTS) with npm
+- Git
+- Supabase CLI
+- A free Supabase account and a free Vercel account (Resend, Twilio and Claude API accounts are needed later, at the stages that use them)
+
+### Common commands
+
+> Fill these in during stage 1 once the project exists (dev server, tests, lint, database migrations).
 
 ## How we build
 
