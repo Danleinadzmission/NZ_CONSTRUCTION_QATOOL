@@ -3,7 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAnonKey, supabaseUrl } from "./env";
 
 // Pages anyone can open without logging in. /api/cron checks its own secret (CRON_SECRET).
-const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/auth", "/invite", "/api/cron"];
+// /shared and /api/shared: the secure, read-only defect list links sent to trades.
+const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/auth", "/invite", "/api/cron", "/shared", "/api/shared"];
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some(

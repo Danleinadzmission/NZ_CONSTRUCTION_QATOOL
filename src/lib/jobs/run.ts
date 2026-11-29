@@ -1,10 +1,12 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { sendEmail } from "../email";
+import { type EmailAttachment, sendEmail } from "../email";
+import { type DefectListPayload, MAX_EMAIL_THUMBNAILS, thumbCid } from "../email/defects";
 import { type NotificationKind, renderDelivery } from "../email/notifications";
 import { createAdminClient } from "../supabase/admin";
 
-// The scheduled job: due reminders, daily summaries, then every queued email.
+// The scheduled job: due reminders, daily summaries, overdue defect reminders,
+// then every queued email.
 // The database decides who gets what (process_due_reminders, queue_daily_summaries
 // and the notification triggers); this sends the emails it queued.
 // It's a system job, so it uses the secret key. Only /api/cron/run (which checks
@@ -18,6 +20,32 @@ type Delivery = { id: string; kind: NotificationKind; to_email: string; payload:
 
 export type EmailResult = { sent: number; failed: number };
 
+// Files that go with an email. Defect lists: each defect's thumbnail, shown in
+// the body. Stage 7 adds the list's PDF here too.
+// Returns the attachments, and which defects' thumbnails are among them.
+async function loadAttachments(
+  admin: SupabaseClient,
+  delivery: Delivery,
+): Promise<{ attachments: EmailAttachment[]; thumbs: Set<string> }> {
+  const attachments: EmailAttachment[] = [];
+  const thumbs = new Set<string>();
+  if (delivery.kind !== "defect_list" && delivery.kind !== "defect_overdue") return { attachments, thumbs };
+  const payload = delivery.payload as DefectListPayload;
+  for (const defect of payload.defects.slice(0, MAX_EMAIL_THUMBNAILS)) {
+    if (!defect.thumb) continue;
+    const { data } = await admin.storage.from(defect.thumb.bucket).download(defect.thumb.path);
+    if (!data) continue; // a missing thumbnail just leaves a blank square
+    attachments.push({
+      filename: `defect-${defect.number}.jpg`,
+      content: Buffer.from(await data.arrayBuffer()),
+      contentType: "image/jpeg",
+      contentId: thumbCid(defect.id),
+    });
+    thumbs.add(defect.id);
+  }
+  return { attachments, thumbs };
+}
+
 // Sends queued emails until none are left (or after 10 batches, for the next run).
 export async function sendQueuedEmails(admin: SupabaseClient = createAdminClient()): Promise<EmailResult> {
   const result: EmailResult = { sent: 0, failed: 0 };
@@ -29,8 +57,9 @@ export async function sendQueuedEmails(admin: SupabaseClient = createAdminClient
 
     for (const delivery of deliveries) {
       try {
-        const email = renderDelivery(delivery.kind, delivery.payload, siteUrl());
-        await sendEmail({ to: delivery.to_email, ...email, idempotencyKey: delivery.id });
+        const { attachments, thumbs } = await loadAttachments(admin, delivery);
+        const email = renderDelivery(delivery.kind, delivery.payload, siteUrl(), thumbs);
+        await sendEmail({ to: delivery.to_email, ...email, attachments, idempotencyKey: delivery.id });
         await admin
           .from("email_deliveries")
           .update({ status: "sent", sent_at: new Date().toISOString(), last_error: null })
@@ -48,7 +77,7 @@ export async function sendQueuedEmails(admin: SupabaseClient = createAdminClient
   return result;
 }
 
-export type JobResult = { reminders: number; summaries: number; emails: EmailResult };
+export type JobResult = { reminders: number; summaries: number; defectReminders: number; emails: EmailResult };
 
 export async function runScheduledJobs(): Promise<JobResult> {
   const admin = createAdminClient();
@@ -56,6 +85,13 @@ export async function runScheduledJobs(): Promise<JobResult> {
   if (reminderError) throw new Error(`Reminders failed: ${reminderError.message}`);
   const { data: summaries, error: summaryError } = await admin.rpc("queue_daily_summaries");
   if (summaryError) throw new Error(`Daily summaries failed: ${summaryError.message}`);
+  const { data: defectReminders, error: defectError } = await admin.rpc("queue_defect_reminders");
+  if (defectError) throw new Error(`Defect reminders failed: ${defectError.message}`);
   const emails = await sendQueuedEmails(admin);
-  return { reminders: (reminders as number) ?? 0, summaries: (summaries as number) ?? 0, emails };
+  return {
+    reminders: (reminders as number) ?? 0,
+    summaries: (summaries as number) ?? 0,
+    defectReminders: (defectReminders as number) ?? 0,
+    emails,
+  };
 }

@@ -125,7 +125,16 @@ insert into public.project_trades (id, project_id, trade_company_id, scope_note,
   ('e0000000-0000-0000-0000-000000000005', 'b0000000-0000-0000-0000-000000000002',
    'd0000000-0000-0000-0000-000000000001', 'All plumbing and drainage', 'app', 'a0000000-0000-0000-0000-000000000001'),
   ('e0000000-0000-0000-0000-000000000006', 'b0000000-0000-0000-0000-000000000002',
-   'd0000000-0000-0000-0000-000000000006', null, 'email_only', 'a0000000-0000-0000-0000-000000000001');
+   'd0000000-0000-0000-0000-000000000006', null, 'email_only', 'a0000000-0000-0000-0000-000000000001'),
+  -- Stage 6: more of Hamilton's trades, for the defect walk.
+  ('e0000000-0000-0000-0000-000000000007', 'b0000000-0000-0000-0000-000000000002',
+   'd0000000-0000-0000-0000-000000000002', null, 'email_only', 'a0000000-0000-0000-0000-000000000001'),
+  ('e0000000-0000-0000-0000-000000000008', 'b0000000-0000-0000-0000-000000000002',
+   'd0000000-0000-0000-0000-000000000004', null, 'email_only', 'a0000000-0000-0000-0000-000000000001'),
+  ('e0000000-0000-0000-0000-000000000009', 'b0000000-0000-0000-0000-000000000002',
+   'd0000000-0000-0000-0000-000000000005', null, 'email_only', 'a0000000-0000-0000-0000-000000000001'),
+  ('e0000000-0000-0000-0000-000000000010', 'b0000000-0000-0000-0000-000000000002',
+   'd0000000-0000-0000-0000-000000000007', null, 'email_only', 'a0000000-0000-0000-0000-000000000001');
 
 -- Project members -------------------------------------------------------------
 -- sub@kauri.test is a subcontractor guest on Hamilton, linked to Kiwi Plumbing.
@@ -286,6 +295,107 @@ update public.qa_items set status = 'pass' where id = '94000000-0000-0000-0000-0
 update public.qa_items set status = 'pass' where id = '94000000-0000-0000-0000-000000000004';
 
 select set_config('request.jwt.claims', '{}', false);
+
+-- Defects (stage 6) -------------------------------------------------------------
+-- A "Level 3 walk" on Hamilton, three days ago, by Aroha Admin: 15 defects across
+-- 5 trades in mixed statuses. Kiwi Plumbing (Sam Subbie) has app access and fixed
+-- one with a photo. The image files are made by scripts/seed-photos.mjs.
+-- Defects 1, 4 and 9 are overdue (their trades were reminded yesterday).
+
+insert into public.defect_walks (id, project_id, name, started_by, started_at, ended_at) values
+  ('97000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000002',
+   'Level 3 walk, ' || trim(to_char((now() - interval '3 days') at time zone 'Pacific/Auckland', 'FMDD Mon')),
+   'a0000000-0000-0000-0000-000000000001', now() - interval '3 days', now() - interval '3 days' + interval '90 minutes');
+
+-- Logged with no login set, so the creator and times given here are kept.
+insert into public.defects (id, project_id, company_id, number, description, project_trade_id, level, zone, walk_id,
+                            priority, due_date, created_by, created_at)
+select ('96000000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid,
+       'b0000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000001', n, d, t::uuid,
+       'L3', z, '97000000-0000-0000-0000-000000000001', p::public.defect_priority,
+       case when due is null then null else (now() at time zone 'Pacific/Auckland')::date + due end,
+       'a0000000-0000-0000-0000-000000000001', now() - interval '3 days' + n * interval '5 minutes'
+from (values
+  (1,  'Leak at basin waste',                          'e0000000-0000-0000-0000-000000000005', 'Apartment 301', 'high',   -2),
+  (2,  'Hot water pipe not lagged in ceiling space',   'e0000000-0000-0000-0000-000000000005', 'Corridor',      'normal',  4),
+  (3,  'Toilet pan loose',                             'e0000000-0000-0000-0000-000000000005', 'Apartment 302', 'normal',  5),
+  (4,  'Missing cover plate on GPO beside bench',      'e0000000-0000-0000-0000-000000000007', 'Apartment 301', 'high',   -1),
+  (5,  'Downlight not working',                        'e0000000-0000-0000-0000-000000000007', 'Corridor',      'normal',  2),
+  (6,  'Smoke detector not fixed to ceiling',          'e0000000-0000-0000-0000-000000000007', 'Apartment 303', 'normal',  7),
+  (7,  'GIB joint cracking above door',                'e0000000-0000-0000-0000-000000000009', 'Apartment 302', 'normal',  3),
+  (8,  'Screw pops on corridor wall',                  'e0000000-0000-0000-0000-000000000009', 'Corridor',      'low',     6),
+  (9,  'Damaged corner bead at stair',                 'e0000000-0000-0000-0000-000000000009', 'Stair 2',       'normal', -3),
+  (10, 'Hole behind door handle',                      'e0000000-0000-0000-0000-000000000009', 'Apartment 303', 'low',     4),
+  (11, 'Paint runs on skirting',                       'e0000000-0000-0000-0000-000000000010', 'Apartment 301', 'low',    10),
+  (12, 'Missed patch on ceiling',                      'e0000000-0000-0000-0000-000000000010', 'Corridor',      'normal', null),
+  (13, 'Overspray on window frame',                    'e0000000-0000-0000-0000-000000000010', 'Apartment 302', 'normal',  3),
+  (14, 'Water stain on ceiling under roof penetration','e0000000-0000-0000-0000-000000000006', 'Apartment 303', 'high',    2),
+  (15, 'Gap in flashing at parapet',                   'e0000000-0000-0000-0000-000000000006', 'Roof access',   'normal',  5)
+) as v(n, d, t, z, p, due);
+
+-- Photos (files from seed-photos.mjs). Defect 1's photo is marked up; defect 2
+-- has Sam's fix photo.
+insert into public.defect_photos (id, defect_id, project_id, company_id, purpose, taken_at, taken_at_source, uploaded_at,
+                                  uploaded_by, latitude, longitude, accuracy_m, location_status, stamp_text,
+                                  stamped_path, original_path, thumb_path, marked_path, markup, width, height, status)
+select ph.id::uuid, ph.defect::uuid, 'b0000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000001',
+       ph.purpose::public.defect_photo_purpose, ph.at, 'exif', ph.at + interval '1 minute', ph.by::uuid,
+       -37.7512 + ph.k * 0.00003, 175.2348 + ph.k * 0.00002, 7, 'ok',
+       to_char(ph.at at time zone 'Pacific/Auckland', 'FMDD Mon YYYY, FMHH12:MI')
+         || lower(to_char(ph.at at time zone 'Pacific/Auckland', 'AM'))
+         || ' ' || case when extract(month from ph.at at time zone 'Pacific/Auckland') between 4 and 9 then 'NZST' else 'NZDT' end
+         || ' · ' || to_char(-37.7512 + ph.k * 0.00003, 'FM990.00000') || ', ' || to_char(175.2348 + ph.k * 0.00002, 'FM990.00000')
+         || ' (±7m)' || E'\n' || 'Hamilton Warehouse · ' || ph.name,
+       base || '/stamped.jpg', base || '/original.jpg', base || '/thumb.jpg',
+       case when ph.marked then base || '/marked.jpg' end,
+       case when ph.marked then '[{"type":"circle","x":0.55,"y":0.5,"r":0.16},{"type":"arrow","x1":0.2,"y1":0.85,"x2":0.43,"y2":0.6}]'::jsonb end,
+       1600, 1200, 'ready'
+from (
+  select v.*, 'c0000000-0000-0000-0000-000000000001/b0000000-0000-0000-0000-000000000002/' || v.defect || '/' || v.id as base
+  from (values
+    ('98000000-0000-0000-0000-000000000001', '96000000-0000-0000-0000-000000000001', 'logged', now() - interval '3 days' + interval '5 minutes',  'a0000000-0000-0000-0000-000000000001', 'Aroha Admin', 1, true),
+    ('98000000-0000-0000-0000-000000000002', '96000000-0000-0000-0000-000000000002', 'logged', now() - interval '3 days' + interval '10 minutes', 'a0000000-0000-0000-0000-000000000001', 'Aroha Admin', 2, false),
+    ('98000000-0000-0000-0000-000000000003', '96000000-0000-0000-0000-000000000004', 'logged', now() - interval '3 days' + interval '20 minutes', 'a0000000-0000-0000-0000-000000000001', 'Aroha Admin', 3, false),
+    ('98000000-0000-0000-0000-000000000004', '96000000-0000-0000-0000-000000000007', 'logged', now() - interval '3 days' + interval '35 minutes', 'a0000000-0000-0000-0000-000000000001', 'Aroha Admin', 4, false),
+    ('98000000-0000-0000-0000-000000000005', '96000000-0000-0000-0000-000000000009', 'logged', now() - interval '3 days' + interval '45 minutes', 'a0000000-0000-0000-0000-000000000001', 'Aroha Admin', 5, false),
+    ('98000000-0000-0000-0000-000000000006', '96000000-0000-0000-0000-000000000014', 'logged', now() - interval '3 days' + interval '70 minutes', 'a0000000-0000-0000-0000-000000000001', 'Aroha Admin', 6, false),
+    ('98000000-0000-0000-0000-000000000007', '96000000-0000-0000-0000-000000000002', 'fix',    now() - interval '1 day',                         'a0000000-0000-0000-0000-000000000003', 'Sam Subbie',  7, false)
+  ) as v(id, defect, purpose, at, by, name, k, marked)
+) ph;
+
+-- Status changes, made "as" the person, through the same function the app uses.
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000003","role":"authenticated"}', false);
+select public.set_defect_status('96000000-0000-0000-0000-000000000002', 'fixed', 'Lagging added to the full run.',
+                                '98000000-0000-0000-0000-000000000007');
+
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000001","role":"authenticated"}', false);
+select public.set_defect_status('96000000-0000-0000-0000-000000000005', 'closed');
+select public.set_defect_status('96000000-0000-0000-0000-000000000008', 'fixed', 'Fixed while on site.');
+select public.set_defect_status('96000000-0000-0000-0000-000000000009', 'closed');
+select public.set_defect_status('96000000-0000-0000-0000-000000000009', 'open', 'Still chipped at the bottom.');
+select public.set_defect_status('96000000-0000-0000-0000-000000000010', 'closed');
+select public.set_defect_status('96000000-0000-0000-0000-000000000013', 'closed');
+select public.set_defect_status('96000000-0000-0000-0000-000000000015', 'fixed');
+
+-- An earlier send: Coastal Painters got their list two days ago.
+select public.send_defect_lists('b0000000-0000-0000-0000-000000000002', array['e0000000-0000-0000-0000-000000000010'::uuid], false);
+select set_config('request.jwt.claims', '{}', false);
+
+insert into public.defect_comments (defect_id, author_id, body, created_at) values
+  ('96000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000003',
+   'Will be there Thursday to replace the trap.', now() - interval '2 days'),
+  ('96000000-0000-0000-0000-000000000009', 'a0000000-0000-0000-0000-000000000001',
+   'Bottom 300mm still damaged, needs a new length.', now() - interval '1 day');
+
+-- Spread the history out so it reads like real use.
+update public.defect_list_sends set sent_at = now() - interval '2 days', expires_at = now() + interval '28 days';
+update public.defect_events set created_at = now() - interval '2 days' where kind = 'sent';
+update public.defect_events set created_at = now() - interval '1 day' where kind = 'status';
+update public.defect_events set created_at = now() - interval '1 day' + interval '1 minute'
+where kind = 'status' and new_value = 'open';
+update public.defects set status_changed_at = now() - interval '1 day' where status_changed_at is not null;
+update public.defects set overdue_reminded_on = (now() at time zone 'Pacific/Auckland')::date - 1
+where status = 'open' and due_date < (now() at time zone 'Pacific/Auckland')::date;
 
 -- Notifications (stage 5) ------------------------------------------------------
 -- The changes above made notifications as they went (e.g. Sina was assigned two

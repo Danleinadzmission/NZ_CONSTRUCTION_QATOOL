@@ -133,7 +133,7 @@ test("set a reminder, run the job, get the email and the notification, and both 
 
   // 5. It's overdue in the project overview.
   await page.goto(`/projects/${PONSONBY}`);
-  await expect(page.getByRole("link", { name: /Overdue/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Overdue \d+ Reminder passed/ })).toBeVisible();
 });
 
 test("assigning an item notifies the person in the app and by email, and My tasks shows Overdue", async ({ page, browser, request }) => {

@@ -41,10 +41,10 @@ export function ItemPhotos({
   const router = useRouter();
   const [justAdded, setJustAdded] = useState<string[]>([]);
   const [viewing, setViewing] = useState<string | null>(null);
-  const queued = queue.photos.filter((p) => p.itemId === item.id && !p.commentId);
+  const queued = queue.photos.filter((p) => p.ownerId === item.id && !p.commentId);
 
   function add(files: File[], source: "camera" | "gallery") {
-    setJustAdded(queue.addFiles(files, { itemId: item.id, source }));
+    setJustAdded(queue.addFiles(files, { ownerId: item.id, source }));
   }
 
   async function pickTrade(tradeId: string, alsoSetItem: boolean) {

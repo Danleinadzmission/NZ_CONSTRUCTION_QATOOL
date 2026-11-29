@@ -5,7 +5,9 @@ import { one } from "@/lib/rows";
 import { failSummary } from "@/lib/qa/status";
 import { ITEM_COLUMNS } from "@/lib/qa/data";
 import { createClient } from "@/lib/supabase/server";
-import { formatReminderTime, isDueToday, isOverdue } from "@/lib/time/nz";
+import { formatReminderTime, isDueToday, isOverdue, nzDate } from "@/lib/time/nz";
+import { formatShortDate } from "@/lib/format";
+import { isDefectOverdue, locationLabel, type DefectStatus } from "@/lib/defects/rules";
 import type { QaStatus } from "@/lib/types";
 
 export const metadata = { title: "My tasks" };
@@ -31,6 +33,22 @@ export default async function MyTasksPage() {
     .or(assignedToMe)
     .is("removed_at", null)
     .order("status_changed_at", { ascending: false, nullsFirst: false });
+
+  // Defects: a subcontractor's trade's open ones; for site staff, overdue ones they logged.
+  const today = nzDate(new Date());
+  const { data: defectRows } = await supabase
+    .from("defects")
+    .select("id, number, description, level, zone, due_date, status, project_id, project_trade_id, created_by, projects(name)")
+    .is("removed_at", null)
+    .neq("status", "closed")
+    .order("number");
+  const defects = (defectRows ?? [])
+    .map((d) => ({ ...d, status: d.status as DefectStatus, projectName: one(d.projects)?.name ?? "" }))
+    .filter((d) =>
+      tradeIds.includes(d.project_trade_id)
+        ? d.status === "open"
+        : d.created_by === me.id && isDefectOverdue(d, today),
+    );
 
   const items = (data ?? []).map((item) => ({
     ...item,
@@ -90,7 +108,7 @@ export default async function MyTasksPage() {
       <div>
         <h1 className="text-2xl font-semibold">My tasks</h1>
         <p className="text-sm text-slate-600">
-          {open.length === 0 ? "Nothing waiting on you." : `${open.length} open`}
+          {open.length + defects.length === 0 ? "Nothing waiting on you." : `${open.length + defects.length} open`}
           {doneCount > 0 && ` · ${doneCount} done`}
         </p>
       </div>
@@ -113,6 +131,36 @@ export default async function MyTasksPage() {
           </h2>
           <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-2 ring-amber-200">
             {dueToday.map((item) => row(item, true))}
+          </ul>
+        </section>
+      )}
+
+      {defects.length > 0 && (
+        <section aria-labelledby="defects-heading">
+          <h2 id="defects-heading" className="mb-2 font-semibold">
+            Defects <span className="text-sm font-normal">({defects.length})</span>
+          </h2>
+          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+            {defects.map((d) => (
+              <li key={d.id}>
+                <Link
+                  href={`/projects/${d.project_id}/defects?view=all&defect=${d.id}`}
+                  className="flex flex-col gap-1 px-4 py-3 hover:bg-slate-50 sm:flex-row sm:items-center sm:gap-4"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium">
+                      <span className="text-slate-500">#{d.number}</span> {d.description}
+                    </p>
+                    <p className="text-sm text-slate-600">{[d.projectName, locationLabel(d)].filter(Boolean).join(" · ")}</p>
+                  </div>
+                  {d.due_date && (
+                    <span className={`text-sm ${isDefectOverdue(d, today) ? "font-semibold text-red-800" : "text-slate-600"}`}>
+                      {isDefectOverdue(d, today) ? "Overdue, was due" : "Due"} {formatShortDate(d.due_date)}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            ))}
           </ul>
         </section>
       )}

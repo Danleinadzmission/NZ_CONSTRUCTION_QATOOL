@@ -3,10 +3,17 @@
 
 export type PendingPhoto = {
   id: string;
-  sheetId: string;
-  itemId: string;
+  // Which page's queue it belongs to: a sheet id, or "defects:<project id>".
+  scope: string;
+  // What it's a photo of: a QA item, or a defect.
+  kind: "item" | "defect";
+  ownerId: string;
   commentId: string | null;
   tradeId: string | null;
+  // Defect photos only: "logged" or "fix", and the marked-up copy and its shapes.
+  purpose?: "logged" | "fix";
+  marked?: Blob | null;
+  markup?: unknown;
   takenAt: string;
   takenAtSource: "exif" | "upload";
   location: unknown;
@@ -63,10 +70,13 @@ export async function updatePendingTrade(id: string, tradeId: string | null) {
   }
 }
 
-export async function loadPending(sheetId: string): Promise<PendingPhoto[]> {
+export async function loadPending(scope: string): Promise<PendingPhoto[]> {
   try {
-    const all = await run<PendingPhoto[]>("readonly", (s) => s.getAll());
-    return all.filter((p) => p.sheetId === sheetId);
+    const all = await run<(PendingPhoto & { sheetId?: string; itemId?: string })[]>("readonly", (s) => s.getAll());
+    // Photos saved before stage 6 have sheetId and itemId instead of scope and owner.
+    return all
+      .map((p) => (p.scope ? p : { ...p, scope: p.sheetId ?? "", kind: "item" as const, ownerId: p.itemId ?? "" }))
+      .filter((p) => p.scope === scope);
   } catch {
     return [];
   }

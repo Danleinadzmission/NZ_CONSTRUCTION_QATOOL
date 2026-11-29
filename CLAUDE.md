@@ -55,7 +55,7 @@ Wireframes: https://www.figma.com/design/HjXy4o5H41HoAAN5cOi5Pc (page "Desktop �
 
 Local services: Supabase API http://127.0.0.1:54421, Studio http://127.0.0.1:54423, Mailpit (test emails) http://127.0.0.1:54424. Supabase ports are 544xx, not the default 543xx, because Windows reserves 54225–54324 on this machine.
 
-Seed logins (password `password123`): `admin@kauri.test` (company admin, authoring rights), `manager@kauri.test` (construction manager on Ponsonby), `site@kauri.test` (site manager on Ponsonby), `sub@kauri.test` (subcontractor guest on Hamilton, linked to Kiwi Plumbing), `other@other.test` (admin of a second company). Kauri has 8 trade directory companies, trade lists on both projects, a pending invite for `newstaff@kauri.test`, a published "Slab pre-pour" template, a "Ground floor slab" sheet on Ponsonby with mixed statuses, and two Hamilton sheets for checking what the subcontractor sees. Sina Site has an overdue item (Electrical conduits, reminder sent yesterday) and one due later today (Starter bars); Mesh laps has a reminder in 2 days.
+Seed logins (password `password123`): `admin@kauri.test` (company admin, authoring rights), `manager@kauri.test` (construction manager on Ponsonby), `site@kauri.test` (site manager on Ponsonby), `sub@kauri.test` (subcontractor guest on Hamilton, linked to Kiwi Plumbing), `other@other.test` (admin of a second company). Kauri has 8 trade directory companies, trade lists on both projects, a pending invite for `newstaff@kauri.test`, a published "Slab pre-pour" template, a "Ground floor slab" sheet on Ponsonby with mixed statuses, and two Hamilton sheets for checking what the subcontractor sees. Sina Site has an overdue item (Electrical conduits, reminder sent yesterday) and one due later today (Starter bars); Mesh laps has a reminder in 2 days. Hamilton has a "Level 3 walk" with 15 defects across 5 trades (Kiwi Plumbing is Sam's, with app access; 3 overdue; #2 fixed by Sam with a photo; #9 reopened) and one earlier send to Coastal Painters.
 
 Who can do what (enforced by RLS, see `supabase/migrations/`):
 - Company admins: everything in their company, including people, roles, authoring rights and the trade directory.
@@ -67,6 +67,7 @@ Who can do what (enforced by RLS, see `supabase/migrations/`):
 - Item rules that RLS can't express (which fields each role may change) are in the `guard_qa_item_update` trigger. The history (`qa_events`) is written only by triggers. People can only update the item columns the app edits (column grants); `reminder_due_at` is kept in step by the reminder trigger.
 - Reminders: set and cancelled only through `set_item_reminder` and `cancel_item_reminder` (managers and site staff). Visible with their item.
 - Notifications: people see only their own, about items they can still see, and can only mark them read. Preferences are their own.
+- Defects: staff and viewers see every defect on their project; a subcontractor sees only their own trade's. Site staff log, edit, close, reopen (with a note) and remove (with a reason) defects. The trade's subcontractor can mark one fixed only with their own fix photo. Status changes only go through `set_defect_status` (column grants). Sends only go through `send_defect_lists` (staff). Nobody can read a send's token hash.
 - Photos: anyone who can comment on an item (staff and subcontractors, not viewers) can add photos. The uploader or site staff can change a photo's trade. Only admins and construction managers can remove a photo, with a reason; it's hidden, never deleted. Stamp and evidence fields can't be changed (`guard_qa_photo_update`).
 
 ### Photos
@@ -81,10 +82,18 @@ Who can do what (enforced by RLS, see `supabase/migrations/`):
 - **Who gets told is decided in the database** (`supabase/migrations/*_reminders_and_notifications.sql`). Triggers on items and comments call `notify_user`, which skips the person who made the change, checks `user_can_see_item` (the same rule as `can_see_item`, for any person) and their preferences, then adds an in-app `notifications` row and/or an `email_deliveries` row (the outbox).
   - Assigned to a person or trade → in app and email. Item for your trade (assigned trade or item trade) marked Fail → its app users. Comment on your item → in app only.
 - **Reminders** (`qa_reminders`, one waiting per item): `process_due_reminders` sends to me, the assignee or both. Email-only trades get it at their directory contact and extra recipients. Passed, N/A or removed items are skipped and logged. Sent and skipped reminders are logged in the history.
-- **The job** (`src/lib/jobs/run.ts`, route `/api/cron/run` with `CRON_SECRET`): due reminders, the 7am NZ daily summary (sent between 7 and 10am, once per day, skipped if empty), then the outbox. pg_cron calls it every 5 minutes in production (README). After assigning or failing an item, the app also sends queued emails straight away (`sendEmailsSoon` with Next's `after`).
+- **The job** (`src/lib/jobs/run.ts`, route `/api/cron/run` with `CRON_SECRET`): due reminders, the 7am NZ daily summary (sent between 7 and 10am, once per day, skipped if empty), overdue defect reminders, then the outbox. pg_cron calls it every 5 minutes in production (README). After assigning or failing an item, the app also sends queued emails straight away (`sendEmailsSoon` with Next's `after`).
 - **No duplicates:** rows are taken with `for update skip locked`, dedupe keys are unique, and Resend gets the delivery id as its idempotency key.
 - **Email:** `src/lib/email/index.ts` is the one sender; providers in `src/lib/email/providers/`; wording in `templates.ts` (invites) and `notifications.ts` (reminders, assigned, trade fail, daily summary).
 - **NZ time:** `src/lib/time/nz.ts` (daylight saving, quick picks, overdue and due today). Overdue = reminder time passed and still Fail or In progress.
+
+### Defects
+
+- **Database:** `supabase/migrations/*_defects.sql`. Defects are numbered per project (#1, #2…) by a trigger. History (`defect_events`) is written by triggers and `set_defect_status`. Photos copied from a QA item are links (`defect_photo_links`), not copies.
+- **Logging** (`defects/LogDefectFlow.tsx`): camera first, trade buttons, then the form. The browser makes the defect id, so saving again can't duplicate it. Photos are stamped before saving, can be marked up (`src/lib/photos/markup.ts`, `PhotoMarkup.tsx`), then upload through the shared `PhotoQueue` (kind `defect`) to `POST /api/defect-photos`. Files: private bucket `defect-photos`, `{company}/{project}/{defect}/{photo}/{stamped|original|thumb|marked}.jpg`.
+- **Sending lists:** `send_defect_lists` makes one `defect_list_sends` row per trade (with a 30-day secure link; only its sha256 hash is stored) and one `email_deliveries` row per recipient. An address belonging to the trade's app user gets the app link; everyone else gets `/shared/defects/<token>`. Emails are worded in `src/lib/email/defects.ts`; thumbnails are inline attachments added by `loadAttachments` in `src/lib/jobs/run.ts` (stage 7's PDF goes there too).
+- **Secure link:** `/shared/defects/[token]` and `/api/shared/defects/[token]/photos/...` work logged out (`PUBLIC_PATHS`). They only use `shared_defect_list` and `shared_defect_photo`, which check the token and expiry and return only that send's defects. The photo route then fetches the file with the admin client.
+- **Overdue:** due date (NZ) before today and not closed (`isDefectOverdue` in `src/lib/defects/rules.ts`, `defect_is_overdue` in SQL). `queue_defect_reminders` runs in the job: 7–10am NZ, once the morning after the due date, then weekly, open defects only.
 
 ### Code layout
 
@@ -101,6 +110,7 @@ Who can do what (enforced by RLS, see `supabase/migrations/`):
 - `src/app/(app)/notifications/`: Notifications page; `[id]/route.ts` marks one read and opens its item. `src/components/NotificationBell.tsx`: the bell. `src/app/(app)/account/`: My profile and notification settings
 - `src/app/(app)/projects/[projectId]/sheets/`: QA sheets list, new sheet, and the sheet page (`[sheetId]/SheetView.tsx` and friends). `items/`: the All items team QA list
 - `src/lib/qa/`: progress roll-up, status rules, filters and data loaders for QA
+- `src/app/(app)/projects/[projectId]/defects/`: the Defects page (tiles, By trade, All defects), logging, defect detail and actions. `src/lib/defects/`: rules and data loaders. `src/app/shared/defects/[token]/`: the secure read-only list
 - `e2e/`: Playwright end-to-end tests (`e2e/fixtures/` has test images)
 - `scripts/seed-photos.mjs`: sample photos for local dev (run by `npm run db:reset`)
 - `supabase/migrations/`: schema and RLS policies. `supabase/seed.sql`: local dev data

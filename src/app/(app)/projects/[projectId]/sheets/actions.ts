@@ -2,8 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { after } from "next/server";
-import { sendQueuedEmails } from "@/lib/jobs/run";
+import { sendEmailsSoon } from "@/lib/jobs/soon";
 import { one } from "@/lib/rows";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState, QaStatus, ReminderChannel, ReminderSendTo } from "@/lib/types";
@@ -14,18 +13,6 @@ const STATUSES: QaStatus[] = ["not_started", "in_progress", "pass", "fail", "na"
 function refresh(projectId: string) {
   revalidatePath(`/projects/${projectId}`, "layout");
   revalidatePath("/tasks");
-}
-
-// Assigning or failing an item queues notification emails (database triggers).
-// Send them once the response has gone, rather than waiting for the 5-minute job.
-function sendEmailsSoon() {
-  after(async () => {
-    try {
-      await sendQueuedEmails();
-    } catch (err) {
-      console.warn("Queued emails will go with the next scheduled run:", err);
-    }
-  });
 }
 
 // Our own database rules (P0001) come with a plain message already.
