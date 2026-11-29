@@ -52,9 +52,8 @@ afterAll(async () => {
 });
 
 describe("deleting a sheet", () => {
-  it("the creator can delete a sheet with no progress, and it's logged", async () => {
+  it("the creator can delete a sheet where every item is still Not started, and it's logged", async () => {
     const sheet = await newSheet("Delete me");
-    await manager.from("qa_items").update({ status: "in_progress" }).eq("id", sheet.items[0]); // not progress
     const { error } = await remove(manager, sheet.id);
     expect(error).toBeNull();
     expect((await service.from("qa_sheets").select("id").eq("id", sheet.id)).data).toEqual([]);
@@ -78,6 +77,11 @@ describe("deleting a sheet", () => {
 
   it.each([
     ["an item marked Pass", async (s: { items: string[] }) => manager.from("qa_items").update({ status: "pass" }).eq("id", s.items[0])],
+    ["an item marked In progress", async (s: { items: string[] }) => manager.from("qa_items").update({ status: "in_progress" }).eq("id", s.items[0])],
+    ["an item marked In progress, then set back to Not started", async (s: { items: string[] }) => {
+      await manager.from("qa_items").update({ status: "in_progress" }).eq("id", s.items[0]);
+      return manager.from("qa_items").update({ status: "not_started" }).eq("id", s.items[0]);
+    }],
     ["an item marked N/A", async (s: { items: string[] }) => manager.from("qa_items").update({ status: "na" }).eq("id", s.items[0])],
     ["an item that failed, then went back", async (s: { items: string[] }) => {
       await manager.from("qa_items").update({ status: "fail" }).eq("id", s.items[0]);
