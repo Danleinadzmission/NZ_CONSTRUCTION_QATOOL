@@ -1130,9 +1130,9 @@ with check (public.is_project_staff(project_id));
 
 -- Defects: status, numbering and reminders aren't writable (see set_defect_status).
 grant select on public.defects to authenticated;
-grant insert (id, project_id, description, project_trade_id, level, zone, qa_item_id, walk_id, priority, due_date)
+grant insert (id, project_id, description, project_trade_id, level, zone, qa_item_id, qa_sheet_id, walk_id, priority, due_date)
   on public.defects to authenticated;
-grant update (description, project_trade_id, level, zone, qa_item_id, walk_id, priority, due_date,
+grant update (description, project_trade_id, level, zone, qa_item_id, qa_sheet_id, walk_id, priority, due_date,
   removed_at, removed_reason) on public.defects to authenticated;
 
 create policy "People see the defects they're allowed to"

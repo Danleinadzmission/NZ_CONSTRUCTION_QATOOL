@@ -5,7 +5,8 @@ import { getProject } from "@/lib/data";
 import { formatNzDate } from "@/lib/format";
 import { rollUp } from "@/lib/qa/progress";
 import { createClient } from "@/lib/supabase/server";
-import { isOverdue } from "@/lib/time/nz";
+import { isOverdue, nzDate } from "@/lib/time/nz";
+import { countDefects, type DefectStatus } from "@/lib/defects/rules";
 import type { Project, QaStatus } from "@/lib/types";
 
 export default async function ProjectOverviewPage({ params }: PageProps<"/projects/[projectId]">) {
@@ -21,6 +22,15 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
   const now = new Date();
   const overdue = (items ?? []).filter((i) => isOverdue({ status: i.status as QaStatus, reminder_due_at: i.reminder_due_at }, now)).length;
   const base = `/projects/${projectId}`;
+  const { data: defectRows } = await supabase
+    .from("defects")
+    .select("status, due_date")
+    .eq("project_id", projectId)
+    .is("removed_at", null);
+  const defects = countDefects(
+    (defectRows ?? []).map((d) => ({ status: d.status as DefectStatus, due_date: d.due_date })),
+    nzDate(now),
+  );
 
   const details = [
     { label: "Site address", value: project.site_address },
@@ -56,6 +66,19 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
           <h2 className="font-semibold">Fails</h2>
           <p className={`mt-2 text-3xl font-semibold ${progress.fails > 0 ? "text-red-700" : ""}`}>{progress.fails}</p>
           <p className="text-sm text-slate-600">Waiting to be fixed and rechecked</p>
+        </Link>
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Defects">
+        <Link href={`${base}/defects?view=all&status=open`} className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 hover:ring-teal-600">
+          <h2 className="font-semibold">Open defects</h2>
+          <p className="mt-2 text-3xl font-semibold">{defects.open}</p>
+          <p className="text-sm text-slate-600">{defects.fixed} fixed, awaiting check</p>
+        </Link>
+        <Link href={`${base}/defects?view=all&status=overdue`} className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 hover:ring-teal-600">
+          <h2 className="font-semibold">Overdue defects</h2>
+          <p className={`mt-2 text-3xl font-semibold ${defects.overdue > 0 ? "text-red-700" : ""}`}>{defects.overdue}</p>
+          <p className="text-sm text-slate-600">Past their due date, not closed</p>
         </Link>
       </section>
 

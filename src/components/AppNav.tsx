@@ -27,7 +27,7 @@ function projectItems(pathname: string, projects: ProjectSummary[]): NavItem[] {
       href: projectId ? `/projects/${projectId}` : "/projects",
       label: "Overview",
       icon: "◎",
-      active: openProject !== null,
+      active: openProject !== null && !pathname.includes("/defects"),
       disabled: !projectId,
     },
   ];
@@ -91,11 +91,16 @@ export function SideNav({ projects, isCompanyMember, isAdmin }: NavProps) {
 }
 
 // Bottom navigation for phones and tablets. Company pages sit under one "Company" tab.
+// Guests (subcontractors) get Defects instead, so their list is one tap away.
 export function BottomNav({ projects, isCompanyMember }: NavProps) {
   const pathname = usePathname();
+  const projectId = currentProjectId(pathname) ?? projects[0]?.id ?? null;
   const items: NavItem[] = [
     ...projectItems(pathname, projects),
     tasksItem(pathname),
+    ...(!isCompanyMember && projectId
+      ? [{ href: `/projects/${projectId}/defects`, label: "Defects", icon: "⚑", active: pathname.includes("/defects") }]
+      : []),
     ...(isCompanyMember
       ? [
           {

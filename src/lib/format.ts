@@ -124,3 +124,9 @@ export function formatNzDateTime(value: string | Date): string {
   const date = typeof value === "string" ? new Date(value) : value;
   return `${formatNzDate(date)}, ${formatNzTime(date)}`;
 }
+
+// "4 Dec" (no year), for due dates in lists. Accepts "YYYY-MM-DD".
+export function formatShortDate(value: string | null | undefined): string {
+  const full = formatNzDate(value);
+  return full ? full.split(" ").slice(0, 2).join(" ") : "";
+}

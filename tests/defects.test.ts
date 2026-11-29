@@ -123,18 +123,19 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  // History rows first: deleting a send would clear their send_id.
+  const { data: reminders } = await service.from("defect_list_sends").select("id").eq("kind", "reminder");
+  const sendIds = [...createdSends, ...(reminders ?? []).map((r) => r.id)];
+  const { data: tradeSends } = await service.from("defect_list_sends").select("id").in("project_trade_id", [quietTrade, reminderTrade]);
+  sendIds.push(...(tradeSends ?? []).map((r) => r.id));
+  if (sendIds.length) {
+    await service.from("defect_events").delete().in("send_id", sendIds);
+    await service.from("defect_list_sends").delete().in("id", sendIds);
+  }
   await service.from("email_deliveries").delete().like("dedupe_key", "defects:%");
-  if (createdSends.length) await service.from("defect_list_sends").delete().in("id", createdSends);
-  await service.from("defect_list_sends").delete().in("project_trade_id", [quietTrade, reminderTrade]);
-  await service.from("defect_events").delete().eq("kind", "sent").in("defect_id", createdDefects);
   if (createdDefects.length) await service.from("defects").delete().in("id", createdDefects);
   await service.from("project_trades").delete().in("id", [quietTrade, reminderTrade]);
   await service.from("trade_companies").delete().in("id", [quietTradeCompany, reminderTradeCompany]);
-  // Sends (and reminders) these tests made put "sent" events on seed defects too.
-  const { data: reminders } = await service.from("defect_list_sends").select("id").eq("kind", "reminder");
-  const reminderIds = (reminders ?? []).map((r) => r.id);
-  await service.from("defect_events").delete().eq("kind", "sent").in("send_id", [...createdSends, ...reminderIds]);
-  if (reminderIds.length) await service.from("defect_list_sends").delete().in("id", reminderIds);
   // Put the seed's overdue defects back to "reminded yesterday".
   await service
     .from("defects")

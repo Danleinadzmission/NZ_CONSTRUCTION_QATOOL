@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { AddPhotoButton } from "@/components/photos/AddPhotoButton";
@@ -192,6 +193,15 @@ export function ItemDetail({
         canRemove={canEditItems(role)}
         isStaff={canAssign(role)}
       />
+
+      {item.status === "fail" && canAssign(role) && (
+        <Link
+          href={`/projects/${projectId}/defects?fromItem=${item.id}`}
+          className="inline-block rounded-lg px-4 py-2.5 text-sm font-semibold text-red-800 ring-1 ring-red-300"
+        >
+          Create defect from this item
+        </Link>
+      )}
 
       <div>
         <h4 className="mb-2 text-sm font-semibold text-slate-700">Comments and history</h4>
@@ -508,6 +518,8 @@ function describe(entry: Activity): string {
       return entry.newValue ? `tagged a photo to ${entry.newValue}` : "cleared a photo's trade";
     case "photo_removed":
       return `removed a photo: "${entry.newValue}"`;
+    case "defect_created":
+      return `created defect ${entry.newValue} from this item`;
     default:
       return entry.kind;
   }
