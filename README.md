@@ -2,7 +2,7 @@
 
 Mobile-first quality assurance and H&S app for NZ commercial construction. Build QA sheets (or generate them from specs with AI), tick, photo and assign items on site, track defects by trade, and export council-ready CCC evidence packs.
 
-> Status: stages 1–5 built: accounts, company workspaces, projects and roles, invites, people and roles, the trade directory, project trade lists, the template library, QA sheets, stamped photos, and reminders and notifications (email and in the app).
+> Status: stages 1–5 built: accounts, company workspaces, projects and roles, invites, people and roles, the trade directory, project trade lists, the template library, QA sheets, stamped photos, reminders and notifications (email and in the app), and defects (walks, per-trade lists with secure links, fix and close-out).
 
 ## What it does
 
@@ -46,7 +46,7 @@ npm run test:e2e             # Playwright end-to-end tests (first time: sudo npx
 
 Log in with a seed user (password `password123`), such as `admin@kauri.test`, or sign up to create a new company. All emails (invites, password resets, "added to project", reminders and notifications) show up in Mailpit at http://127.0.0.1:54424.
 
-Reminders are sent by a scheduled job. Locally nothing runs it on a timer: run `npm run reminders:run` (with the dev server running) to send any reminders that are due, the 7am daily summaries, and any queued emails.
+Reminders are sent by a scheduled job. Locally nothing runs it on a timer: run `npm run reminders:run` (with the dev server running) to send any reminders that are due, the 7am daily summaries, overdue defect reminders to trades, and any queued emails.
 
 More commands are listed in [`CLAUDE.md`](CLAUDE.md#common-commands).
 

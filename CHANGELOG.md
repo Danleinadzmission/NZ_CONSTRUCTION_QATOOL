@@ -1,5 +1,27 @@
 # Changelog
 
+## Stage 6 – Defects (29 Nov 2026)
+
+**Added**
+- Defects tab on each project, with tiles for Open, Fixed (awaiting check), Closed and Overdue, a By trade view (open, fixed and closed counts, a progress bar and the last send for each trade) and an All defects view with filters for trade, level, zone, status, priority and walk. Defects open in place, like QA items.
+- "+ Log defect", phone first: the camera opens straight away, then trade buttons (most used first), then a short form: description, level, zone or room, priority, optional due date (with In 1 week and In 2 weeks), optional QA sheet, and the walk. "Save & log another" keeps the level, zone and walk and opens the camera again. The defect saves straight away and its photos upload in the background with the stage 4 retries.
+- Photo markup before saving: red arrows, circles and freehand lines, with Undo and Clear. The marked-up copy is kept beside the stamped original, and the markup itself is saved too.
+- Defect walks: start one ("Level 3 walk, 2 Dec"); defects logged while it's on belong to it. End it when you're done.
+- "Create defect from this item" on failed QA items. It fills in the description, trade and level, links the item, and shows the item's photos on the defect (same files and stamps, not copies). The item's history says a defect was made from it.
+- Statuses: Open → Fixed (awaiting check) → Closed, or back to Open with a note. The trade's own subcontractor can mark a defect fixed, with a photo of the fix. Site staff (admins, construction, site and H&S managers) log defects, mark them fixed without a photo (for email-only trades), close and reopen them. Every change is in the defect's history.
+- Sending each trade their list: "Send to this trade", "Re-send open only" and "Send each trade their list" (with a confirmation listing each trade and how many). Each email has only that trade's defects, with a thumbnail, description, location, priority and due date. It goes to the trade's contact and extra recipients, including email-only trades. Every send is logged (who, which trade, when, how many) and appears in each defect's history.
+- Secure links: people without a login get a link to a read-only page of their list. No login is needed; it's unique to each send, shows only that list, and expires after 30 days. Trade app users get a normal link to their defects instead.
+- Overdue defects (due date passed, not closed): trades get one email listing their open overdue defects the morning after the due date (7–10am NZ), then weekly while they're still overdue. Overdue defects show on the project overview, the Overdue tile and in My tasks (a subcontractor's open defects; for staff, overdue ones they logged).
+- Subcontractors have Defects in their phone navigation and see only their own trade's defects.
+- Emails can now carry attachments. The defect list's thumbnails are inline images, and stage 7's PDF goes in the same place (`loadAttachments` in `src/lib/jobs/run.ts`).
+- Database: `defect_walks`, `defects`, `defect_photos`, `defect_photo_links`, `defect_comments`, `defect_events` and `defect_list_sends`, with RLS, and a private `defect-photos` storage bucket. Status changes only go through `set_defect_status`; sends through `send_defect_lists`.
+- Seed: Hamilton has 4 more trades and a "Level 3 walk" with 15 defects across 5 trades in mixed statuses (3 overdue, one fixed by Sam Subbie with a photo, one reopened), sample photos (one marked up) and an earlier send.
+- Tests: 210 Vitest tests (44 new) covering the status rules, who sees what, per-trade email contents, secure link scope and expiry, re-send open only, and overdue reminders. Two new Playwright tests on laptop and phone: log a defect with a photo, markup and trade → send the trade list → Mailpit email and secure link → fixed by the subcontractor with a photo → closed by the manager; and what a subcontractor can and can't do.
+
+**Changed**
+- The photo upload queue and upload route are shared between QA items and defects.
+- QA photos linked to a defect can be seen by people who can see that defect.
+
 ## Stage 5 – Reminders and notifications (29 Nov 2026)
 
 **Added**
