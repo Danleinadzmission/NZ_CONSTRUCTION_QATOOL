@@ -69,3 +69,36 @@ export type Invite = {
   project_role: ProjectRole | null;
   project_trade_id: string | null;
 };
+
+export type QaStatus = "not_started" | "in_progress" | "pass" | "fail" | "na";
+
+export type ReminderChannel = "email" | "text";
+
+export type TemplateStatus = "draft" | "submitted" | "approved" | "rejected";
+
+// A check item as the sheet page uses it.
+export type QaItem = {
+  id: string;
+  section_id: string;
+  sheet_id: string;
+  title: string;
+  requirement: string | null;
+  source: string | null;
+  is_hold_point: boolean;
+  position: number;
+  status: QaStatus;
+  status_changed_at: string | null;
+  assigned_user_id: string | null;
+  assigned_trade_id: string | null;
+  reminder_date: string | null;
+  reminder_channel: ReminderChannel | null;
+  first_failed_at: string | null;
+  last_failed_at: string | null;
+  comment_count: number;
+};
+
+export type QaSection = {
+  id: string;
+  title: string;
+  position: number;
+};
