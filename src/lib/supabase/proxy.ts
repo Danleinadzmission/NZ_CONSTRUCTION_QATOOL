@@ -2,8 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAnonKey, supabaseUrl } from "./env";
 
-// Pages anyone can open without logging in.
-const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/auth", "/invite"];
+// Pages anyone can open without logging in. /api/cron checks its own secret (CRON_SECRET).
+const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/auth", "/invite", "/api/cron"];
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some(

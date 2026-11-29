@@ -1,6 +1,6 @@
 import "server-only";
 import { sendEmail } from "./email";
-import { inviteEmail } from "./emails";
+import { inviteEmail } from "./email/templates";
 import { tradeLabel } from "./format";
 import { createClient } from "./supabase/server";
 import type { CompanyRole, FormState, ProjectRole } from "./types";

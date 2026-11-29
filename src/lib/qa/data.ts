@@ -4,13 +4,13 @@ import { getProjectAccess } from "../data";
 import { tradeLabel } from "../format";
 import { one } from "../rows";
 import { createClient } from "../supabase/server";
-import type { ProjectRole, QaItem, QaSection, QaStatus, SheetPhoto } from "../types";
+import type { ItemReminder, ProjectRole, QaItem, QaSection, QaStatus, SheetPhoto } from "../types";
 import type { QaRole } from "./status";
 
 // Every loader runs as the logged-in person, so RLS decides what comes back.
 
 export const ITEM_COLUMNS =
-  "id, section_id, sheet_id, title, requirement, source, is_hold_point, position, status, status_changed_at, assigned_user_id, assigned_trade_id, trade_id, reminder_date, reminder_channel, first_failed_at, last_failed_at";
+  "id, section_id, sheet_id, title, requirement, source, is_hold_point, position, status, status_changed_at, assigned_user_id, assigned_trade_id, trade_id, reminder_due_at, first_failed_at, last_failed_at";
 
 export const PHOTO_COLUMNS =
   "id, item_id, sheet_id, comment_id, project_trade_id, taken_at, stamp_text, location_status, uploaded_by, removed_at, profiles!qa_photos_uploaded_by_fkey(full_name, email)";
@@ -81,7 +81,7 @@ export type SheetSummary = {
 // A sheet with its sections and items (with comment counts).
 export async function getSheet(sheetId: string) {
   const supabase = await createClient();
-  const [{ data: sheet }, { data: sections }, { data: items }, { data: photos }] = await Promise.all([
+  const [{ data: sheet }, { data: sections }, { data: items }, { data: photos }, { data: reminders }] = await Promise.all([
     supabase
       .from("qa_sheets")
       .select("id, project_id, name, level_zone, project_trade_id, assigned_to, template_id, templates(name)")
@@ -101,6 +101,11 @@ export async function getSheet(sheetId: string) {
       .eq("status", "ready")
       .is("removed_at", null)
       .order("taken_at"),
+    supabase
+      .from("qa_reminders")
+      .select("id, item_id, due_at, send_to, channel, created_by")
+      .eq("sheet_id", sheetId)
+      .eq("status", "scheduled"),
   ]);
   if (!sheet) return null;
 
@@ -113,6 +118,7 @@ export async function getSheet(sheetId: string) {
     sections: (sections ?? []) as QaSection[],
     items: qaItems,
     photos: (photos ?? []).map((p) => toSheetPhoto(p)),
+    reminders: (reminders ?? []) as ItemReminder[],
   };
 }
 

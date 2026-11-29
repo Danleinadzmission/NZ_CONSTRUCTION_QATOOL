@@ -136,7 +136,7 @@ describe("trade tagging", () => {
     expect(data).toEqual([{ project_trade_id: ids.ponsonbySparkline }]);
     const { error } = await site.from("qa_photos").update({ project_trade_id: ids.ponsonbyVolt }).eq("id", id);
     expect(error).toBeNull();
-    const { data: events } = await manager.from("qa_events").select("kind, actor_id").eq("photo_id", id).eq("kind", "photo_trade");
+    const { data: events } = await manager.from("qa_events").select("kind, actor_id").eq("photo_id", id).eq("kind", "photo_trade").order("created_at");
     expect(events).toEqual([
       { kind: "photo_trade", actor_id: ids.manager },
       { kind: "photo_trade", actor_id: ids.site },

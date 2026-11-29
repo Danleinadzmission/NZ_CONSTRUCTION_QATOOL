@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addedToProjectEmail, inviteEmail } from "@/lib/emails";
+import { addedToProjectEmail, inviteEmail } from "@/lib/email/templates";
 import { inviteDisplayStatus, normaliseEmail } from "@/lib/invite-status";
 import { matchesTradeSearch, parseEmailList } from "@/lib/trades";
 

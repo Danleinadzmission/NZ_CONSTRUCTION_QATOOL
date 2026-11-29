@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/data";
 import { sendEmail } from "@/lib/email";
-import { addedToProjectEmail } from "@/lib/emails";
+import { addedToProjectEmail } from "@/lib/email/templates";
 import { normaliseEmail } from "@/lib/invite-status";
 import { cancelInvite, createInvite, resendInvite } from "@/lib/invites";
 import { one } from "@/lib/rows";

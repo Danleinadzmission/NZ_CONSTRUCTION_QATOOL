@@ -5,7 +5,7 @@ import { FailBadge, ProgressBar } from "@/components/qa/badges";
 import { rollUp } from "@/lib/qa/progress";
 import { type QaRole, canEditItems, nextStatus } from "@/lib/qa/status";
 import { PhotoQueueProvider, usePhotoQueue } from "@/components/photos/PhotoQueue";
-import type { QaItem, QaSection, QaStatus, SheetPhoto } from "@/lib/types";
+import type { QaItem, QaSection, QaStatus, SheetPhoto, ItemReminder } from "@/lib/types";
 import { setItemStatus } from "../actions";
 import { AddSectionForm, SectionEditBar, SheetDetailsForm } from "./EditControls";
 import { ItemDetail } from "./ItemDetail";
@@ -25,6 +25,7 @@ type Props = {
   people: Option[];
   initialItemId: string | null; // from ?item= in the link
   photos: SheetPhoto[];
+  reminders: ItemReminder[];
   tradeUsage: Record<string, number>;
   me: { id: string; name: string };
   projectName: string;
@@ -53,6 +54,7 @@ function SheetSections({
   people,
   initialItemId,
   photos,
+  reminders,
   tradeUsage,
   me,
 }: Props) {
@@ -212,6 +214,7 @@ function SheetSections({
                           onStatus={(status) => changeStatus(item, status)}
                           onDismissPrompt={() => setFailPrompt(null)}
                           photos={photos.filter((p) => p.item_id === item.id)}
+                          reminder={reminders.find((r) => r.item_id === item.id) ?? null}
                           trades={trades}
                           tradeUsage={tradeUsage}
                           myId={me.id}

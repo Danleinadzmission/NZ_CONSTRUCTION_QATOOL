@@ -74,6 +74,18 @@ export type QaStatus = "not_started" | "in_progress" | "pass" | "fail" | "na";
 
 export type ReminderChannel = "email" | "text";
 
+export type ReminderSendTo = "me" | "assignee" | "both";
+
+// The reminder waiting to go on an item.
+export type ItemReminder = {
+  id: string;
+  item_id: string;
+  due_at: string;
+  send_to: ReminderSendTo;
+  channel: ReminderChannel;
+  created_by: string | null;
+};
+
 export type TemplateStatus = "draft" | "submitted" | "approved" | "rejected";
 
 // A check item as the sheet page uses it.
@@ -91,8 +103,7 @@ export type QaItem = {
   assigned_user_id: string | null;
   assigned_trade_id: string | null;
   trade_id: string | null; // the item's own trade
-  reminder_date: string | null;
-  reminder_channel: ReminderChannel | null;
+  reminder_due_at: string | null; // the latest reminder's time, for Overdue and Due today
   first_failed_at: string | null;
   last_failed_at: string | null;
   comment_count: number;

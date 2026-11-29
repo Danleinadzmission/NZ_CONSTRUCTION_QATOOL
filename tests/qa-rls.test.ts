@@ -48,13 +48,18 @@ afterAll(async () => {
   await deleteTestUsers(createdUsers);
 });
 
+// Seed sheet and item IDs look like 90000000-0000-0000-0000-000000000001.
+const isSeedId = (id: string) => /^9\d000000-0000-0000-0000-/.test(id);
+
 describe("subcontractor", () => {
   it("sees their trade's sheet and items assigned to their trade, nothing else", async () => {
+    // Only the seed rows: other test files make their own sheets at the same time.
+    const seed = (rows: { id: string }[] | null) => (rows ?? []).map((r) => r.id).filter(isSeedId).sort();
     const { data: sheets } = await sub.from("qa_sheets").select("id");
-    expect((sheets ?? []).map((s) => s.id).sort()).toEqual([ids.drainageSheet, ids.roofSheet].sort());
+    expect(seed(sheets)).toEqual([ids.drainageSheet, ids.roofSheet].sort());
 
     const { data: items } = await sub.from("qa_items").select("id");
-    expect((items ?? []).map((i) => i.id).sort()).toEqual(
+    expect(seed(items)).toEqual(
       [ids.drainGrades, ids.drainBedding, ids.drainPressureTest, ids.roofFlashings].sort(),
     );
   });
@@ -93,9 +98,14 @@ describe("subcontractor", () => {
     const { error: edit } = await sub.from("qa_items").update({ title: "Changed" }).eq("id", ids.drainBedding);
     expect(edit?.message).toMatch(/Only admins and construction managers/);
     const { error: assign } = await sub.from("qa_items").update({ assigned_user_id: ids.sub }).eq("id", ids.drainBedding);
-    expect(assign?.message).toMatch(/assign items, set their trade or set reminders/);
-    const { error: remind } = await sub.from("qa_items").update({ reminder_date: "2026-12-24" }).eq("id", ids.drainBedding);
-    expect(remind?.message).toMatch(/assign items, set their trade or set reminders/);
+    expect(assign?.message).toMatch(/assign items or set their trade/);
+    const { error: remind } = await sub.rpc("set_item_reminder", {
+      target_item_id: ids.drainBedding,
+      reminder_due_at: "2027-01-10T18:00:00Z",
+      reminder_send_to: "me",
+      reminder_channel: "email",
+    });
+    expect(remind?.message).toBe("Only managers and site staff can set reminders.");
   });
 
   it("can't touch items they can't see", async () => {
