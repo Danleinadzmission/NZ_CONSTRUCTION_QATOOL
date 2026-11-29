@@ -1,5 +1,16 @@
 # Changelog
 
+## Open items (30 Nov 2026)
+
+**Changed**
+- "All items" is now **Open items**. By default it shows only what needs action: Fail, In progress, overdue, and hold points that aren't Pass or N/A yet. (Hold point sign-off isn't built yet; when it is, "signed off" replaces Pass or N/A here.) Pass and N/A show when the status filter asks for them.
+- Items are grouped under their QA sheet in drop-down headers (sheet name, level, how many are open and a fail badge), like the sheet page. Sheets with nothing open don't appear. Tapping an item opens its sheet with the item open, as before.
+- The same instant filter bar as the QA sheets list: Status (default "Needs action", also Any status, Not started, In progress, Fail, Overdue, Pass and N/A), Trade, Level, Person (assigned to), a "My items" switch (assigned to you, or to your trade) and a search (item, requirement, source, sheet, level, trade, company or person). Filters are kept in the address; the checkbox pills and Apply filters button are gone.
+- "Nothing needs action on this project." when there's nothing open.
+- The page address is unchanged (`/projects/<id>/items`), so bookmarks still work. The overview's Open items card now counts the same things as the page; its Overdue card links to `?status=overdue`.
+- The progress bar is no longer on this page: in the default view nothing listed is done, so it always read 0%.
+- Tests: 8 new Vitest tests and 3 new Playwright tests on laptop and phone.
+
 ## A sheet with any work on it can't be deleted (29 Nov 2026)
 
 **Changed**
