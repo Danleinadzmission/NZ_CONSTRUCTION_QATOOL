@@ -1,6 +1,10 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ProgressBar } from "@/components/qa/badges";
 import { getProject } from "@/lib/data";
 import { formatNzDate } from "@/lib/format";
+import { rollUp } from "@/lib/qa/progress";
+import { createClient } from "@/lib/supabase/server";
 import type { Project } from "@/lib/types";
 
 export default async function ProjectOverviewPage({ params }: PageProps<"/projects/[projectId]">) {
@@ -8,6 +12,12 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
   const data = await getProject(projectId);
   if (!data) notFound();
   const project: Project = data;
+
+  // Every item this person can see on the project (RLS filters it), rolled up.
+  const supabase = await createClient();
+  const { data: items } = await supabase.from("qa_items").select("status").eq("project_id", projectId).is("removed_at", null);
+  const progress = rollUp(items ?? []);
+  const base = `/projects/${projectId}`;
 
   const details = [
     { label: "Site address", value: project.site_address },
@@ -21,6 +31,26 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
 
   return (
     <div className="space-y-6">
+      <section className="grid gap-4 sm:grid-cols-3">
+        <Link href={`${base}/sheets`} className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 hover:ring-teal-600">
+          <h2 className="mb-3 font-semibold">QA progress</h2>
+          <ProgressBar progress={progress} />
+        </Link>
+        <Link
+          href={`${base}/items?status=fail&status=in_progress`}
+          className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 hover:ring-teal-600"
+        >
+          <h2 className="font-semibold">Open items</h2>
+          <p className="mt-2 text-3xl font-semibold">{progress.open}</p>
+          <p className="text-sm text-slate-600">Failed or in progress</p>
+        </Link>
+        <Link href={`${base}/items?status=fail`} className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 hover:ring-teal-600">
+          <h2 className="font-semibold">Fails</h2>
+          <p className={`mt-2 text-3xl font-semibold ${progress.fails > 0 ? "text-red-700" : ""}`}>{progress.fails}</p>
+          <p className="text-sm text-slate-600">Waiting to be fixed and rechecked</p>
+        </Link>
+      </section>
+
       <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
         <h2 className="mb-3 font-semibold">Project details</h2>
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
@@ -31,15 +61,6 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
             </div>
           ))}
         </dl>
-      </section>
-
-      <section className="grid gap-4 sm:grid-cols-3">
-        {["QA progress", "Open items", "Defects"].map((title) => (
-          <div key={title} className="rounded-2xl border border-dashed border-slate-300 bg-white p-5">
-            <h2 className="font-semibold text-slate-700">{title}</h2>
-            <p className="mt-1 text-sm text-slate-500">Coming in a later stage.</p>
-          </div>
-        ))}
       </section>
     </div>
   );

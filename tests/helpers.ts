@@ -22,6 +22,20 @@ export const ids = {
   ponsonbySparkline: "e0000000-0000-0000-0000-000000000001",
   ponsonbyVolt: "e0000000-0000-0000-0000-000000000002",
   hamiltonKiwi: "e0000000-0000-0000-0000-000000000005",
+  hamiltonRoofing: "e0000000-0000-0000-0000-000000000006",
+  ponsonbyIronclad: "e0000000-0000-0000-0000-000000000003",
+  site: "a0000000-0000-0000-0000-000000000005",
+  slabTemplate: "f0000000-0000-0000-0000-000000000001",
+  groundFloorSlab: "90000000-0000-0000-0000-000000000001",
+  drainageSheet: "90000000-0000-0000-0000-000000000002",
+  roofSheet: "90000000-0000-0000-0000-000000000003",
+  coverToMesh: "92000000-0000-0000-0000-000000000005", // failed, then passed
+  meshLaps: "92000000-0000-0000-0000-000000000006", // open fail
+  drainGrades: "94000000-0000-0000-0000-000000000001", // pass
+  drainBedding: "94000000-0000-0000-0000-000000000002", // not started
+  drainPressureTest: "94000000-0000-0000-0000-000000000003",
+  roofPurlins: "94000000-0000-0000-0000-000000000004", // not the sub's
+  roofFlashings: "94000000-0000-0000-0000-000000000005", // assigned to Kiwi Plumbing
 };
 
 export async function checkDatabase() {
@@ -73,4 +87,13 @@ export async function createTestUser(email: string, fullName = "Test Person"): P
 export async function deleteTestUsers(userIds: string[]) {
   const service = serviceClient();
   for (const id of userIds) await service.auth.admin.deleteUser(id);
+}
+
+// Adds a throwaway user to a project with a role. Returns their user id.
+export async function addTestMember(projectId: string, role: string, label: string): Promise<{ id: string; email: string }> {
+  const email = testEmail(label);
+  const id = await createTestUser(email, label);
+  const { error } = await serviceClient().from("project_members").insert({ project_id: projectId, user_id: id, role });
+  if (error) throw new Error(error.message);
+  return { id, email };
 }

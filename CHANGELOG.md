@@ -1,5 +1,28 @@
 # Changelog
 
+## Stage 3 – QA sheets (29 Nov 2026)
+
+**Added**
+- Company template library. Templates have sections and check items (title, requirement, source, hold point). The builder supports drag and drop on laptop and up/down buttons on phone. Only people with authoring rights can build or publish, and authors publish directly this stage. The status field (draft, submitted, approved, rejected) is ready for the moderator workflow later.
+- QA sheets on projects, created from a published template or blank, with name, level/zone, trade and assigned person. Sheets copy the template, so later template edits don't change them.
+- Sheet page with drop-down sections:
+  - Each section header shows a done count ("2 of 4") and a fail badge.
+  - Items have big Pass / Fail / N/A buttons, and tapping the selected status again clears it.
+  - Items open in place, with comments, In progress, assigned to (a person or a trade), reminder date and channel (saved only), and the full history.
+  - Picking Fail opens the item and asks for a comment and an assignee.
+  - Links with `?item=` open that item.
+  - Managers can edit a live sheet (details, sections and items: add, edit, move, remove).
+- History: every status, assignee, reminder, edit and removal is logged with who and when. Fails stay on record after they pass ("Failed 4 Dec, resolved 5 Dec"). Removed items are hidden, never deleted.
+- Progress: Pass and N/A count as done. It rolls up from item to section, sheet and project. The project overview shows real QA progress, open items and fails.
+- QA sheets list with progress and filters (status, trade, level), the All items team QA list (filters for status, trade, level and one or more people), and My tasks across all projects.
+- Permissions in the database: managers, site managers and H&S managers update items. Subcontractors only see their trade's sheets and items assigned to them or their trade, can comment, and can only move items between Not started and In progress. Viewers read only.
+- Seed data: site manager `site@kauri.test`, a "Slab pre-pour" template, a "Ground floor slab" sheet with mixed statuses and a resolved fail, and two Hamilton sheets for checking what the subcontractor sees.
+- Tests: 92 Vitest tests (36 new) covering progress roll-up, status rules, filters, subcontractor, viewer and site staff limits, history logging, and template copy independence. Also Playwright with one end-to-end test (fail, comment, assign, My tasks) on laptop and phone.
+
+**Notes**
+- Playwright's browser needs Linux libraries installed once: `sudo npx playwright install-deps chromium`.
+- Sending reminders comes in stage 5, and photos in stage 4.
+
 ## Stage 2 – People and trades (29 Nov 2026)
 
 **Added**

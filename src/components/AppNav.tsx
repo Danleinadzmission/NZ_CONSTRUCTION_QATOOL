@@ -44,11 +44,22 @@ function linkClass(item: NavItem, base: string, on: string, off: string) {
   return `${base} ${item.active ? on : off} ${item.disabled ? "pointer-events-none opacity-40" : ""}`;
 }
 
+const tasksItem = (pathname: string): NavItem => ({
+  href: "/tasks",
+  label: "My tasks",
+  icon: "✓",
+  active: pathname.startsWith("/tasks"),
+});
+
 // Side navigation for laptop screens.
 export function SideNav({ projects, isCompanyMember, isAdmin }: NavProps) {
   const pathname = usePathname();
   const items: NavItem[] = [
     ...projectItems(pathname, projects),
+    tasksItem(pathname),
+    ...(isCompanyMember
+      ? [{ href: "/templates", label: "Templates", icon: "☰", active: pathname.startsWith("/templates") }]
+      : []),
     ...(isAdmin ? [{ href: "/people", label: "People and roles", icon: "☺", active: pathname.startsWith("/people") }] : []),
     ...(isCompanyMember
       ? [{ href: "/trades", label: "Trade directory", icon: "⚒", active: pathname.startsWith("/trades") }]
@@ -84,13 +95,14 @@ export function BottomNav({ projects, isCompanyMember }: NavProps) {
   const pathname = usePathname();
   const items: NavItem[] = [
     ...projectItems(pathname, projects),
+    tasksItem(pathname),
     ...(isCompanyMember
       ? [
           {
             href: "/company",
             label: "Company",
             icon: "⌂",
-            active: ["/company", "/people", "/trades"].some((p) => pathname.startsWith(p)),
+            active: ["/company", "/people", "/trades", "/templates"].some((p) => pathname.startsWith(p)),
           },
         ]
       : []),
@@ -99,7 +111,7 @@ export function BottomNav({ projects, isCompanyMember }: NavProps) {
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
-      <ul className={`grid ${items.length === 4 ? "grid-cols-4" : "grid-cols-3"}`}>
+      <ul className={`grid ${items.length === 5 ? "grid-cols-5" : "grid-cols-4"}`}>
         {items.map((item) => (
           <li key={item.label}>
             <Link

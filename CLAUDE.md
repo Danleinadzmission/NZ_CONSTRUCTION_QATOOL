@@ -46,19 +46,23 @@ Wireframes: https://www.figma.com/design/HjXy4o5H41HoAAN5cOi5Pc (page "Desktop â
 | New migration | `npm run db:new -- <name>` (creates `supabase/migrations/<timestamp>_<name>.sql`) |
 | Dev server (http://localhost:3000) | `npm run dev` |
 | Tests (needs the local database running) | `npm test` (or `npm run test:watch`) |
+| End-to-end tests (Playwright; uses the dev server if running, otherwise starts it) | `npm run test:e2e` (add `-- --project=phone` or `--project=laptop` to run one) |
 | Lint | `npm run lint` |
 | Type-check | `npx tsc --noEmit` |
 | Production build | `npm run build` |
 
 Local services: Supabase API http://127.0.0.1:54421, Studio http://127.0.0.1:54423, Mailpit (test emails) http://127.0.0.1:54424. Supabase ports are 544xx, not the default 543xx, because Windows reserves 54225â€“54324 on this machine.
 
-Seed logins (password `password123`): `admin@kauri.test` (company admin), `manager@kauri.test` (construction manager on Ponsonby), `sub@kauri.test` (subcontractor guest on Hamilton, linked to Kiwi Plumbing), `other@other.test` (admin of a second company). Kauri has 8 trade directory companies, trade lists on both projects, and a pending invite for `newstaff@kauri.test`.
+Seed logins (password `password123`): `admin@kauri.test` (company admin, authoring rights), `manager@kauri.test` (construction manager on Ponsonby), `site@kauri.test` (site manager on Ponsonby), `sub@kauri.test` (subcontractor guest on Hamilton, linked to Kiwi Plumbing), `other@other.test` (admin of a second company). Kauri has 8 trade directory companies, trade lists on both projects, a pending invite for `newstaff@kauri.test`, a published "Slab pre-pour" template, a "Ground floor slab" sheet on Ponsonby with mixed statuses, and two Hamilton sheets for checking what the subcontractor sees.
 
 Who can do what (enforced by RLS, see `supabase/migrations/`):
 - Company admins: everything in their company, including people, roles, authoring rights and the trade directory.
 - Construction managers: their project's team (add company members directly, invite guests) and its trade list.
 - Site and H&S managers: see the whole project team and trade list.
 - Guests (subcontractors, viewers): only their own project, their own trade entry, and the site staff on it.
+- QA templates: only people with authoring rights create, edit and publish them.
+- QA sheets: admins and construction managers create sheets and add, edit, move or remove items. Site and H&S managers set any status, assign and set reminders. Subcontractors see their trade's sheets and items assigned to them or their trade, comment, and switch between Not started and In progress only. Viewers read only.
+- Item rules that RLS can't express (which fields each role may change) are in the `guard_qa_item_update` trigger. The history (`qa_events`) is written only by triggers.
 
 ### Code layout
 
@@ -71,6 +75,10 @@ Who can do what (enforced by RLS, see `supabase/migrations/`):
 - `src/lib/data.ts`: server-side data helpers (current user, my projects, memberships, project access)
 - `src/lib/invites.ts`: create, resend and cancel invites. `src/lib/email.ts` sends email (Resend if `RESEND_API_KEY` is set, otherwise Mailpit); wording is in `src/lib/emails.ts`
 - `src/components/actions.tsx`: small buttons, drop-downs and toggles that run a server action and show the result
+- `src/app/(app)/templates/`: template library and builder. `src/app/(app)/tasks/`: My tasks
+- `src/app/(app)/projects/[projectId]/sheets/`: QA sheets list, new sheet, and the sheet page (`[sheetId]/SheetView.tsx` and friends). `items/`: the All items team QA list
+- `src/lib/qa/`: progress roll-up, status rules, filters and data loaders for QA
+- `e2e/`: Playwright end-to-end tests
 - `supabase/migrations/`: schema and RLS policies. `supabase/seed.sql`: local dev data
 - `tests/`: Vitest tests, including RLS tests that run against the local database
 - Next.js 16 has breaking changes from older versions (e.g. `middleware` is now `proxy`). Check `node_modules/next/dist/docs/` before using a Next.js API

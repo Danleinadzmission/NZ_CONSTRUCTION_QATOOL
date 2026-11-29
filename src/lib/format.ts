@@ -20,9 +20,11 @@ export function formatNzDate(value: string | Date | null | undefined): string {
     day = Number(match[3]);
   } else {
     if (Number.isNaN(value.getTime())) return "";
-    year = value.getFullYear();
-    month = value.getMonth();
-    day = value.getDate();
+    // Moments in time (e.g. when something happened) show in NZ time.
+    const parts = nzParts(value);
+    year = parts.year;
+    month = parts.month - 1;
+    day = parts.day;
   }
 
   return `${day} ${MONTHS[month]} ${year}`;
@@ -90,4 +92,35 @@ export const COMMON_TRADES = [
 // "Electrician – Sparkline Electrical (Levels 1–3)"
 export function tradeLabel(trade: string, companyName: string, scopeNote?: string | null): string {
   return `${trade} – ${companyName}${scopeNote ? ` (${scopeNote})` : ""}`;
+}
+
+const nzFormatter = new Intl.DateTimeFormat("en-NZ", {
+  timeZone: "Pacific/Auckland",
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "numeric",
+  minute: "numeric",
+  hourCycle: "h23",
+});
+
+// The year, month (1–12), day, hour (0–23) and minute of a moment, in NZ time.
+function nzParts(date: Date) {
+  const parts: Record<string, number> = {};
+  for (const part of nzFormatter.formatToParts(date)) {
+    if (part.type !== "literal") parts[part.type] = Number(part.value);
+  }
+  return { year: parts.year, month: parts.month, day: parts.day, hour: parts.hour % 24, minute: parts.minute };
+}
+
+// 12-hour NZ time, e.g. "8:05am".
+export function formatNzTime(value: string | Date): string {
+  const { hour, minute } = nzParts(typeof value === "string" ? new Date(value) : value);
+  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")}${hour < 12 ? "am" : "pm"}`;
+}
+
+// "4 Dec 2026, 8:05am"
+export function formatNzDateTime(value: string | Date): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  return `${formatNzDate(date)}, ${formatNzTime(date)}`;
 }

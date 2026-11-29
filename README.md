@@ -2,7 +2,7 @@
 
 Mobile-first quality assurance and H&S app for NZ commercial construction. Build QA sheets (or generate them from specs with AI), tick, photo and assign items on site, track defects by trade, and export council-ready CCC evidence packs.
 
-> Status: stages 1–2 built: accounts, company workspaces, projects and roles, invites, people and roles, the trade directory and project trade lists.
+> Status: stages 1–3 built: accounts, company workspaces, projects and roles, invites, people and roles, the trade directory, project trade lists, the template library and QA sheets.
 
 ## What it does
 
@@ -41,6 +41,7 @@ cp .env.example .env.local   # then fill in the values from `npx supabase status
 npm run db:start             # starts the local Supabase stack, applies migrations and seed data
 npm run dev                  # http://localhost:3000
 npm test                     # unit and RLS tests (needs the database running)
+npm run test:e2e             # Playwright end-to-end tests (first time: sudo npx playwright install-deps chromium)
 ```
 
 Log in with a seed user (password `password123`), such as `admin@kauri.test`, or sign up to create a new company. All emails (invites, password resets, "added to project") show up in Mailpit at http://127.0.0.1:54424.
