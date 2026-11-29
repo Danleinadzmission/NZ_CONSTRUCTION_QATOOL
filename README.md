@@ -50,16 +50,25 @@ More commands are listed in [`CLAUDE.md`](CLAUDE.md#common-commands).
 
 ### Testing on your phone
 
-GPS needs HTTPS, and the phone has to reach the dev server over Wi-Fi. One-time setup on Windows:
+> **To do:** real-phone testing is on hold until the app is deployed to Vercel (real HTTPS, no certificate warning). Then check on a phone: Take photo opens the camera, the location prompt appears, and the stamp shows GPS, NZ time, project and name. Also check Choose photos, trade tagging, and an upload on weak signal. The local setup below works too (this PC is already set up) if it's needed sooner.
+
+GPS needs HTTPS, and the phone has to reach the dev server over your home network. One-time setup on Windows:
 
 1. Create `C:\Users\<you>\.wslconfig` containing:
    ```
    [wsl2]
    networkingMode=mirrored
    ```
-   then run `wsl --shutdown` in PowerShell and reopen your terminal.
-2. Allow port 3000 through Windows Firewall (PowerShell as administrator):
+2. Open port 3000 (PowerShell, **Run as administrator**). In mirrored mode WSL has its own Hyper-V firewall, so it needs two rules:
    ```
-   New-NetFirewallRule -DisplayName "Site QA dev" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow
+   New-NetFirewallRule -DisplayName "NZ QA tool dev server" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -RemoteAddress LocalSubnet -Profile Any
+   New-NetFirewallHyperVRule -Name "nz-qa-tool-3000" -DisplayName "NZ QA tool dev server (WSL)" -Direction Inbound -VMCreatorId '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' -Protocol TCP -LocalPorts 3000
    ```
-3. Run `npm run dev:lan`, find your PC's Wi-Fi address with `ipconfig` (IPv4 Address), and open `https://<that address>:3000` on your phone. Accept the certificate warning once.
+3. Run `wsl --shutdown` in that PowerShell window, restart Docker Desktop if it asks, then reopen Ubuntu. `wslinfo --networking-mode` should print `mirrored`.
+
+Each time:
+
+1. Run `npm run dev:lan` (instead of `npm run dev`).
+2. Find the PC's address: `hostname -I` in Ubuntu (the `192.168.…` one). It works whether the PC is on Wi-Fi or a cable, as long as the phone is on the same router's Wi-Fi.
+3. On the phone, open `https://<that address>:3000`. The certificate is self-signed, so accept the warning once (Chrome: **Advanced → Proceed**; Safari: **Show details → visit this website**).
+4. When the app asks for location, tap **Allow**.
