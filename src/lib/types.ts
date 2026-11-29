@@ -90,6 +90,7 @@ export type QaItem = {
   status_changed_at: string | null;
   assigned_user_id: string | null;
   assigned_trade_id: string | null;
+  trade_id: string | null; // the item's own trade
   reminder_date: string | null;
   reminder_channel: ReminderChannel | null;
   first_failed_at: string | null;
@@ -101,4 +102,19 @@ export type QaSection = {
   id: string;
   title: string;
   position: number;
+};
+
+// A saved photo, as the sheet page and gallery use it.
+export type SheetPhoto = {
+  id: string;
+  item_id: string;
+  sheet_id: string;
+  comment_id: string | null;
+  project_trade_id: string | null;
+  taken_at: string;
+  stamp_text: string;
+  location_status: "ok" | "denied" | "unavailable";
+  uploaded_by: string;
+  uploaded_by_name: string;
+  removed_at: string | null;
 };
