@@ -48,7 +48,7 @@ export function Lightbox({
   const [when, where] = photo.stamp_text.split("\n");
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Photo" className="fixed inset-0 z-50 flex flex-col bg-black/95 text-white">
+    <div role="dialog" aria-modal="true" aria-label="Photo" className="fixed inset-0 z-50 flex flex-col bg-black text-white">
       <div className="flex items-center justify-between gap-3 p-3">
         <span className="text-sm text-slate-300">
           {index + 1} of {photos.length}
@@ -88,13 +88,13 @@ export function Lightbox({
         {result.error && <p role="alert" className="text-red-300">{result.error}</p>}
         <div className="flex flex-wrap items-center gap-3">
           {canChangeTrade(photo) ? (
-            <label className="flex items-center gap-2">
-              <span className="text-slate-300">Trade</span>
+            <label className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+              <span className="shrink-0 text-slate-300">Trade</span>
               <select
                 value={photo.project_trade_id ?? ""}
                 disabled={pending}
                 onChange={(e) => startTransition(async () => setResult(await onTrade(photo.id, e.target.value || null)))}
-                className="rounded-lg bg-white px-2 py-2 text-slate-900"
+                className="min-w-0 flex-1 rounded-lg bg-white px-2 py-2 text-slate-900 sm:max-w-md"
               >
                 <option value="">No trade</option>
                 {trades.map((t) => (

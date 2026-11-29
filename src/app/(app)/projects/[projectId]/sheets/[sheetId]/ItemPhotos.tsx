@@ -57,9 +57,9 @@ export function ItemPhotos({
   }
 
   return (
-    <div className="space-y-3">
+    <section aria-labelledby={`photos-${item.id}`} className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h4 className="text-sm font-semibold text-slate-700">Photos</h4>
+        <h4 id={`photos-${item.id}`} className="text-sm font-semibold text-slate-700">Photos</h4>
         {canAdd && <AddPhotoButton onFiles={add} />}
       </div>
       {justAdded.length > 0 && trades.length > 0 && (
@@ -85,6 +85,6 @@ export function ItemPhotos({
           onClose={() => setViewing(null)}
         />
       )}
-    </div>
+    </section>
   );
 }

@@ -39,10 +39,11 @@ test("take a photo on an item, tag a trade, and see it stamped", async ({ page }
   await logIn(page, "manager@kauri.test");
   await page.goto(`/projects/${PONSONBY}/sheets/${SHEET}?item=${ITEM}`);
   const item = page.locator(`#item-${ITEM}`);
-  await expect(item.getByRole("heading", { name: "Photos" })).toBeVisible();
+  const photos = item.getByRole("region", { name: "Photos" });
+  await expect(photos).toBeVisible();
 
   // "Take photo" (the camera input) with a test image.
-  await item.getByTestId("photo-camera-input").setInputFiles(FIXTURE);
+  await photos.getByTestId("photo-camera-input").setInputFiles(FIXTURE);
 
   // Tag a trade straight away, and set the item's trade too.
   const tagBar = item.getByRole("group", { name: "Tag a trade" });
@@ -87,7 +88,7 @@ test("a failed upload retries and the photo isn't lost", async ({ page }) => {
 
   await page.goto(`/projects/${PONSONBY}/sheets/${SHEET}?item=${ITEM}`);
   const item = page.locator(`#item-${ITEM}`);
-  await item.getByTestId("photo-camera-input").setInputFiles(FIXTURE);
+  await item.getByRole("region", { name: "Photos" }).getByTestId("photo-camera-input").setInputFiles(FIXTURE);
   await item.getByRole("group", { name: "Tag a trade" }).getByRole("button", { name: "Skip" }).click();
 
   await expect(item.getByText("Retrying…")).toBeVisible();
