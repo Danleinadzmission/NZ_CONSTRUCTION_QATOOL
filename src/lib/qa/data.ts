@@ -4,13 +4,24 @@ import { getProjectAccess } from "../data";
 import { tradeLabel } from "../format";
 import { one } from "../rows";
 import { createClient } from "../supabase/server";
-import type { ProjectRole, QaItem, QaSection, QaStatus } from "../types";
+import type { ProjectRole, QaItem, QaSection, QaStatus, SheetPhoto } from "../types";
 import type { QaRole } from "./status";
 
 // Every loader runs as the logged-in person, so RLS decides what comes back.
 
 export const ITEM_COLUMNS =
-  "id, section_id, sheet_id, title, requirement, source, is_hold_point, position, status, status_changed_at, assigned_user_id, assigned_trade_id, reminder_date, reminder_channel, first_failed_at, last_failed_at";
+  "id, section_id, sheet_id, title, requirement, source, is_hold_point, position, status, status_changed_at, assigned_user_id, assigned_trade_id, trade_id, reminder_date, reminder_channel, first_failed_at, last_failed_at";
+
+export const PHOTO_COLUMNS =
+  "id, item_id, sheet_id, comment_id, project_trade_id, taken_at, stamp_text, location_status, uploaded_by, removed_at, profiles!qa_photos_uploaded_by_fkey(full_name, email)";
+
+// Shapes a photo row from the database into a SheetPhoto.
+export function toSheetPhoto(row: Record<string, unknown>): SheetPhoto {
+  const person = one(row.profiles as { full_name: string; email: string | null } | null);
+  const photo = { ...row } as Omit<SheetPhoto, "uploaded_by_name"> & { profiles?: unknown };
+  delete photo.profiles;
+  return { ...photo, uploaded_by_name: person?.full_name || person?.email || "Someone" };
+}
 
 export const getQaRole = cache(async (projectId: string): Promise<QaRole> => {
   const access = await getProjectAccess(projectId);
@@ -70,7 +81,7 @@ export type SheetSummary = {
 // A sheet with its sections and items (with comment counts).
 export async function getSheet(sheetId: string) {
   const supabase = await createClient();
-  const [{ data: sheet }, { data: sections }, { data: items }] = await Promise.all([
+  const [{ data: sheet }, { data: sections }, { data: items }, { data: photos }] = await Promise.all([
     supabase
       .from("qa_sheets")
       .select("id, project_id, name, level_zone, project_trade_id, assigned_to, template_id, templates(name)")
@@ -83,6 +94,13 @@ export async function getSheet(sheetId: string) {
       .eq("sheet_id", sheetId)
       .is("removed_at", null)
       .order("position"),
+    supabase
+      .from("qa_photos")
+      .select(PHOTO_COLUMNS)
+      .eq("sheet_id", sheetId)
+      .eq("status", "ready")
+      .is("removed_at", null)
+      .order("taken_at"),
   ]);
   if (!sheet) return null;
 
@@ -94,6 +112,7 @@ export async function getSheet(sheetId: string) {
     sheet: { ...sheet, template_name: one(sheet.templates)?.name ?? null },
     sections: (sections ?? []) as QaSection[],
     items: qaItems,
+    photos: (photos ?? []).map((p) => toSheetPhoto(p)),
   };
 }
 

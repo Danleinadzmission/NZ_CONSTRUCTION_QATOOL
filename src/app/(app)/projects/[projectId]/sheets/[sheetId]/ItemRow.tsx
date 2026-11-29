@@ -18,6 +18,7 @@ export function ItemRow({
   assignees,
   open,
   error,
+  photoCount,
   onToggle,
   onStatus,
 }: {
@@ -26,6 +27,7 @@ export function ItemRow({
   assignees: Option[];
   open: boolean;
   error?: string;
+  photoCount: number;
   onToggle: () => void;
   onStatus: (status: QaStatus) => void;
 }) {
@@ -45,7 +47,8 @@ export function ItemRow({
         {details && <span className="block text-sm text-slate-600">{details}</span>}
         <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
           {(item.status === "in_progress" || item.status === "not_started") && <StatusPill status={item.status} />}
-          <span>💬 {item.comment_count}</span>
+          <span aria-label={`${item.comment_count} comments`}>💬 {item.comment_count}</span>
+          <span aria-label={`${photoCount} photos`} data-testid="item-photo-count">📷 {photoCount}</span>
           {assignee && <span>→ {assignee.label}</span>}
           {fails && <span className={item.status === "fail" ? "text-red-700" : "text-slate-600"}>{fails}</span>}
         </span>

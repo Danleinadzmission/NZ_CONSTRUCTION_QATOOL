@@ -94,14 +94,23 @@ export async function setReminder(
   );
 }
 
-export async function addComment(projectId: string, itemId: string, body: string): Promise<FormState> {
+// Returns the new comment's id so photos can be attached to it.
+export async function addComment(
+  projectId: string,
+  itemId: string,
+  body: string,
+): Promise<FormState & { commentId?: string }> {
   if (!body.trim()) return { error: "Write a comment first." };
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  const { error } = await supabase.from("qa_comments").insert({ item_id: itemId, body: body.trim(), author_id: auth.user?.id });
+  const { data, error } = await supabase
+    .from("qa_comments")
+    .insert({ item_id: itemId, body: body.trim(), author_id: auth.user?.id })
+    .select("id")
+    .single();
   if (error) return failure(error, "You can't comment on this item.");
   refresh(projectId);
-  return { message: "Comment added." };
+  return { message: "Comment added.", commentId: data.id };
 }
 
 export type Activity = {
@@ -113,6 +122,7 @@ export type Activity = {
   body: string | null; // comment text
   oldValue: string | null;
   newValue: string | null;
+  photoId: string | null;
 };
 
 // The item's comments and history, newest last.
@@ -122,7 +132,7 @@ export async function loadItemActivity(itemId: string): Promise<Activity[]> {
     supabase.from("qa_comments").select("id, body, created_at, profiles(full_name, email)").eq("item_id", itemId),
     supabase
       .from("qa_events")
-      .select("id, kind, old_value, new_value, created_at, profiles(full_name, email)")
+      .select("id, kind, old_value, new_value, photo_id, created_at, profiles(full_name, email)")
       .eq("item_id", itemId),
   ]);
   const name = (p: { full_name: string; email: string | null } | null) => p?.full_name || p?.email || "System";
@@ -136,6 +146,7 @@ export async function loadItemActivity(itemId: string): Promise<Activity[]> {
       body: c.body,
       oldValue: null,
       newValue: null,
+      photoId: null,
     })),
     ...(events ?? []).map((e) => ({
       id: e.id,
@@ -146,6 +157,7 @@ export async function loadItemActivity(itemId: string): Promise<Activity[]> {
       body: null,
       oldValue: e.old_value,
       newValue: e.new_value,
+      photoId: e.photo_id,
     })),
   ].sort((a, b) => a.at.localeCompare(b.at));
 }

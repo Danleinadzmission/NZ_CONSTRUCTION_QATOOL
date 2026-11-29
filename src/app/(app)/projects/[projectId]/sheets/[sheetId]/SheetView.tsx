@@ -4,7 +4,8 @@ import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { FailBadge, ProgressBar } from "@/components/qa/badges";
 import { rollUp } from "@/lib/qa/progress";
 import { type QaRole, canEditItems, nextStatus } from "@/lib/qa/status";
-import type { QaItem, QaSection, QaStatus } from "@/lib/types";
+import { PhotoQueueProvider, usePhotoQueue } from "@/components/photos/PhotoQueue";
+import type { QaItem, QaSection, QaStatus, SheetPhoto } from "@/lib/types";
 import { setItemStatus } from "../actions";
 import { AddSectionForm, SectionEditBar, SheetDetailsForm } from "./EditControls";
 import { ItemDetail } from "./ItemDetail";
@@ -23,12 +24,45 @@ type Props = {
   trades: Option[];
   people: Option[];
   initialItemId: string | null; // from ?item= in the link
+  photos: SheetPhoto[];
+  tradeUsage: Record<string, number>;
+  me: { id: string; name: string };
+  projectName: string;
 };
 
 type Patch = { id: string; changes: Partial<QaItem> };
 
+// The photo upload queue covers the whole sheet, so closing an item doesn't stop uploads.
+export function SheetView(props: Props) {
+  return (
+    <PhotoQueueProvider projectId={props.projectId} sheetId={props.sheet.id} projectName={props.projectName} personName={props.me.name}>
+      <SheetSections {...props} />
+    </PhotoQueueProvider>
+  );
+}
+
 // The drop-down sheet: sections open in place, items open in place. No separate pages.
-export function SheetView({ projectId, sheet, sections, items, role, assignees, trades, people, initialItemId }: Props) {
+function SheetSections({
+  projectId,
+  sheet,
+  sections,
+  items,
+  role,
+  assignees,
+  trades,
+  people,
+  initialItemId,
+  photos,
+  tradeUsage,
+  me,
+}: Props) {
+  const queue = usePhotoQueue();
+  // Saved photos plus ones still uploading, for the counts on rows and headers.
+  const photoCount = (itemId: string) => {
+    const saved = photos.filter((p) => p.item_id === itemId);
+    const savedIds = new Set(saved.map((p) => p.id));
+    return saved.length + queue.photos.filter((q) => q.itemId === itemId && !savedIds.has(q.id) && q.state !== "failed").length;
+  };
   // Status changes show straight away, then the server's copy replaces them.
   const [shownItems, applyPatch] = useOptimistic(items, (state: QaItem[], patch: Patch) =>
     state.map((item) => (item.id === patch.id ? { ...item, ...patch.changes } : item)),
@@ -128,6 +162,11 @@ export function SheetView({ projectId, sheet, sections, items, role, assignees, 
               >
                 <span aria-hidden className={`text-slate-400 transition-transform ${open ? "rotate-90" : ""}`}>▶</span>
                 <span className="flex-1 font-semibold">{section.title}</span>
+                {sectionItems.some((i) => photoCount(i.id) > 0) && (
+                  <span className="whitespace-nowrap text-xs text-slate-500" aria-label="Photos in this section">
+                    📷 {sectionItems.reduce((n, i) => n + photoCount(i.id), 0)}
+                  </span>
+                )}
                 <FailBadge count={sectionProgress.fails} />
                 <span className="whitespace-nowrap text-sm text-slate-600">
                   {sectionProgress.done} of {sectionProgress.total}
@@ -155,6 +194,7 @@ export function SheetView({ projectId, sheet, sections, items, role, assignees, 
                         assignees={assignees}
                         open={openItem === item.id}
                         error={errors[item.id]}
+                        photoCount={photoCount(item.id)}
                         onToggle={() => setOpenItem(openItem === item.id ? null : item.id)}
                         onStatus={(status) => changeStatus(item, status)}
                       />
@@ -171,6 +211,10 @@ export function SheetView({ projectId, sheet, sections, items, role, assignees, 
                           isLast={itemIndex === sectionItems.length - 1}
                           onStatus={(status) => changeStatus(item, status)}
                           onDismissPrompt={() => setFailPrompt(null)}
+                          photos={photos.filter((p) => p.item_id === item.id)}
+                          trades={trades}
+                          tradeUsage={tradeUsage}
+                          myId={me.id}
                         />
                       )}
                     </li>

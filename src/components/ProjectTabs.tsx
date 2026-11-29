@@ -10,6 +10,7 @@ export function ProjectTabs({ projectId }: { projectId: string }) {
     { href: base, label: "Overview" },
     { href: `${base}/sheets`, label: "QA sheets" },
     { href: `${base}/items`, label: "All items" },
+    { href: `${base}/photos`, label: "Photos" },
     { href: `${base}/team`, label: "Team" },
     { href: `${base}/trades`, label: "Trades" },
   ];

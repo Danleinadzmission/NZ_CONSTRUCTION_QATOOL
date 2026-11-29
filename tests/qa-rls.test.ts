@@ -93,9 +93,9 @@ describe("subcontractor", () => {
     const { error: edit } = await sub.from("qa_items").update({ title: "Changed" }).eq("id", ids.drainBedding);
     expect(edit?.message).toMatch(/Only admins and construction managers/);
     const { error: assign } = await sub.from("qa_items").update({ assigned_user_id: ids.sub }).eq("id", ids.drainBedding);
-    expect(assign?.message).toMatch(/assign items or set reminders/);
+    expect(assign?.message).toMatch(/assign items, set their trade or set reminders/);
     const { error: remind } = await sub.from("qa_items").update({ reminder_date: "2026-12-24" }).eq("id", ids.drainBedding);
-    expect(remind?.message).toMatch(/assign items or set reminders/);
+    expect(remind?.message).toMatch(/assign items, set their trade or set reminders/);
   });
 
   it("can't touch items they can't see", async () => {

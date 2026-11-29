@@ -11,6 +11,9 @@ async function resetItem() {
   const service = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, {
     auth: { persistSession: false },
   });
+  const { data: photos } = await service.from("qa_photos").select("stamped_path, original_path, thumb_path").eq("item_id", ITEM);
+  await service.storage.from("qa-photos").remove((photos ?? []).flatMap((p) => [p.stamped_path, p.original_path, p.thumb_path]));
+  await service.from("qa_photos").delete().eq("item_id", ITEM);
   await service.from("qa_comments").delete().eq("item_id", ITEM);
   await service.from("qa_events").delete().eq("item_id", ITEM);
   await service
