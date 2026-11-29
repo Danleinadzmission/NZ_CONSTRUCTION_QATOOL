@@ -23,7 +23,8 @@ afterAll(async () => {
 describe("trade directory", () => {
   it("company members can read it", async () => {
     const { data } = await manager.from("trade_companies").select("id").eq("company_id", ids.kauri);
-    expect(data?.length).toBe(8);
+    // Count the seed's 8 (other test files add their own while they run).
+    expect(data?.filter((t) => t.id.startsWith("d0000000-")).length).toBe(8);
   });
 
   it("only admins can add, edit or archive", async () => {
