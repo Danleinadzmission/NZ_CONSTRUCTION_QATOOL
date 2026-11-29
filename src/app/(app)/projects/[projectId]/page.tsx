@@ -5,7 +5,8 @@ import { getProject } from "@/lib/data";
 import { formatNzDate } from "@/lib/format";
 import { rollUp } from "@/lib/qa/progress";
 import { createClient } from "@/lib/supabase/server";
-import type { Project } from "@/lib/types";
+import { isOverdue } from "@/lib/time/nz";
+import type { Project, QaStatus } from "@/lib/types";
 
 export default async function ProjectOverviewPage({ params }: PageProps<"/projects/[projectId]">) {
   const { projectId } = await params;
@@ -15,8 +16,10 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
 
   // Every item this person can see on the project (RLS filters it), rolled up.
   const supabase = await createClient();
-  const { data: items } = await supabase.from("qa_items").select("status").eq("project_id", projectId).is("removed_at", null);
+  const { data: items } = await supabase.from("qa_items").select("status, reminder_due_at").eq("project_id", projectId).is("removed_at", null);
   const progress = rollUp(items ?? []);
+  const now = new Date();
+  const overdue = (items ?? []).filter((i) => isOverdue({ status: i.status as QaStatus, reminder_due_at: i.reminder_due_at }, now)).length;
   const base = `/projects/${projectId}`;
 
   const details = [
@@ -31,7 +34,7 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
 
   return (
     <div className="space-y-6">
-      <section className="grid gap-4 sm:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Link href={`${base}/sheets`} className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 hover:ring-teal-600">
           <h2 className="mb-3 font-semibold">QA progress</h2>
           <ProgressBar progress={progress} />
@@ -43,6 +46,11 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
           <h2 className="font-semibold">Open items</h2>
           <p className="mt-2 text-3xl font-semibold">{progress.open}</p>
           <p className="text-sm text-slate-600">Failed or in progress</p>
+        </Link>
+        <Link href={`${base}/items?overdue=1`} className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 hover:ring-teal-600">
+          <h2 className="font-semibold">Overdue</h2>
+          <p className={`mt-2 text-3xl font-semibold ${overdue > 0 ? "text-red-700" : ""}`}>{overdue}</p>
+          <p className="text-sm text-slate-600">Reminder passed, still open</p>
         </Link>
         <Link href={`${base}/items?status=fail`} className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 hover:ring-teal-600">
           <h2 className="font-semibold">Fails</h2>

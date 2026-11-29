@@ -84,6 +84,8 @@ function itemEmail(
     ? `You're getting this because ${p.company_name} has you on the trade list for ${p.project_name}.`
     : `Change which emails you get in My profile: ${account}`;
   const text = [
+    p.company_name,
+    "",
     intro,
     "",
     ...rows.map(([label, value]) => `${label}: ${value}`),

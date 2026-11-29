@@ -35,7 +35,7 @@ function projectItems(pathname: string, projects: ProjectSummary[]): NavItem[] {
 
 const accountItem = (pathname: string): NavItem => ({
   href: "/account",
-  label: "Account",
+  label: "My profile",
   icon: "◉",
   active: pathname.startsWith("/account"),
 });
