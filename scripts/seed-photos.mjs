@@ -118,3 +118,62 @@ for (const photo of photos) {
   if (error) throw new Error(`seed-photos: ${error.message}`);
 }
 console.log(`seed-photos: added ${photos.length} sample photos to Ground floor slab`);
+
+// Defect photos (stage 6). Their rows are in supabase/seed.sql; this makes the files.
+const { data: defectPhotos, error: defectError } = await supabase
+  .from("defect_photos")
+  .select("id, stamp_text, stamped_path, original_path, thumb_path, marked_path, markup, purpose, defects(description)")
+  .order("id");
+if (defectError) throw new Error(`seed-photos: ${defectError.message}`);
+
+// The same shapes the app draws (src/lib/photos/markup.ts), as SVG, in red.
+function markupSvg(shapes, width, height) {
+  const scale = Math.min(width, height);
+  const line = Math.max(4, Math.round(scale * 0.008));
+  const parts = (shapes ?? []).map((s) => {
+    if (s.type === "circle") {
+      return `<circle cx="${s.x * width}" cy="${s.y * height}" r="${s.r * scale}" fill="none" stroke="#ef4444" stroke-width="${line}"/>`;
+    }
+    if (s.type === "arrow") {
+      const [x1, y1, x2, y2] = [s.x1 * width, s.y1 * height, s.x2 * width, s.y2 * height];
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      const head = scale * 0.04;
+      const a = (d) => `${x2 - head * Math.cos(angle + d)},${y2 - head * Math.sin(angle + d)}`;
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ef4444" stroke-width="${line}" stroke-linecap="round"/>` +
+        `<polyline points="${a(0.5)} ${x2},${y2} ${a(-0.5)}" fill="none" stroke="#ef4444" stroke-width="${line}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
+    return "";
+  });
+  return `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">${parts.join("")}</svg>`;
+}
+
+const escapeXml = (v) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+for (const [i, row] of (defectPhotos ?? []).entries()) {
+  const width = 1600;
+  const height = 1200;
+  const description = (Array.isArray(row.defects) ? row.defects[0] : row.defects)?.description ?? "Defect";
+  const label = escapeXml(row.purpose === "fix" ? `Fixed: ${description}` : description);
+  const files = await image(
+    { colour: ["#8a8478", "#7d8a78", "#80786c", "#6f7c86", "#857a6e", "#7a7f86", "#6e8a7d"][i % 7], label },
+    row.stamp_text.split("\n").map(escapeXml),
+    width,
+    height,
+  );
+  const upload = async (path, body) => {
+    const { error } = await supabase.storage.from("defect-photos").upload(path, body, { contentType: "image/jpeg", upsert: true });
+    if (error) throw new Error(`seed-photos: upload failed: ${error.message}`);
+  };
+  await upload(row.stamped_path, files.stamped);
+  await upload(row.original_path, files.original);
+  if (row.marked_path) {
+    const marked = await sharp(files.stamped)
+      .composite([{ input: Buffer.from(markupSvg(row.markup, width, height)) }])
+      .jpeg({ quality: 82 })
+      .toBuffer();
+    await upload(row.marked_path, marked);
+    await upload(row.thumb_path, await sharp(marked).resize(400).jpeg({ quality: 75 }).toBuffer());
+  } else {
+    await upload(row.thumb_path, files.thumb);
+  }
+}
+console.log(`seed-photos: added ${defectPhotos?.length ?? 0} sample photos to the Hamilton defects`);
