@@ -30,7 +30,7 @@ export default async function DefectsPage({ params, searchParams }: PageProps<"/
     getSheetFormOptions(projectId),
     getCurrentUser(),
     getProject(projectId),
-    supabase.from("qa_sheets").select("id, name, level_zone").eq("project_id", projectId).order("name"),
+    supabase.from("qa_sheets").select("id, name, level_zone").eq("project_id", projectId).is("archived_at", null).order("name"),
   ]);
 
   const status = pick("status");

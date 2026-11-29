@@ -12,18 +12,36 @@ type FieldProps = {
   placeholder?: string;
   defaultValue?: string;
   hint?: string;
+  error?: string;
 };
 
-export function Field({ label, name, type = "text", hint, ...rest }: FieldProps) {
+const inputClass = (error?: string) =>
+  `block w-full rounded-lg border bg-white px-3 py-3 text-base text-slate-900 shadow-sm focus:outline-none focus:ring-2 ${
+    error ? "border-red-500 focus:ring-red-500/30" : "border-slate-300 focus:border-teal-600 focus:ring-teal-600/30"
+  }`;
+
+function FieldError({ id, error }: { id: string; error?: string }) {
+  if (!error) return null;
+  return (
+    <span id={id} className="mt-1 block text-sm text-red-700">
+      {error}
+    </span>
+  );
+}
+
+export function Field({ label, name, type = "text", hint, error, ...rest }: FieldProps) {
   return (
     <label className="block">
       <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
       <input
         name={name}
         type={type}
-        className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-base text-slate-900 shadow-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${name}-error` : undefined}
+        className={inputClass(error)}
         {...rest}
       />
+      <FieldError id={`${name}-error`} error={error} />
       {hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
     </label>
   );
@@ -36,15 +54,18 @@ type SelectProps = {
   required?: boolean;
   defaultValue?: string;
   placeholder?: string;
+  error?: string;
 };
 
-export function SelectField({ label, name, options, placeholder, ...rest }: SelectProps) {
+export function SelectField({ label, name, options, placeholder, error, ...rest }: SelectProps) {
   return (
     <label className="block">
       <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
       <select
         name={name}
-        className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-base text-slate-900 shadow-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${name}-error` : undefined}
+        className={inputClass(error)}
         {...rest}
       >
         {placeholder !== undefined && <option value="">{placeholder}</option>}
@@ -54,6 +75,7 @@ export function SelectField({ label, name, options, placeholder, ...rest }: Sele
           </option>
         ))}
       </select>
+      <FieldError id={`${name}-error`} error={error} />
     </label>
   );
 }
