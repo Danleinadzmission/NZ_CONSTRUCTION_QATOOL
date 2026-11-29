@@ -1,0 +1,71 @@
+// Plain types for the rows we read from the database.
+// Keep these in step with supabase/migrations.
+
+export type CompanyRole = "admin" | "moderator" | "member";
+
+export type ProjectRole =
+  | "construction_manager"
+  | "site_manager"
+  | "hs_manager"
+  | "subcontractor"
+  | "viewer";
+
+export type ProjectStatus = "active" | "completed";
+
+export type Project = {
+  id: string;
+  company_id: string;
+  name: string;
+  site_address: string | null;
+  client: string | null;
+  consent_number: string | null;
+  council: string | null;
+  start_date: string | null;
+  target_completion: string | null;
+  status: ProjectStatus;
+};
+
+// The short version used in lists and the project switcher.
+export type ProjectSummary = Pick<Project, "id" | "name" | "site_address" | "status">;
+
+// What a form's server action sends back to the page.
+export type FormState = {
+  error?: string;
+  message?: string;
+};
+
+export type AppAccess = "email_only" | "app";
+
+export type InviteStatus = "pending" | "accepted" | "cancelled";
+
+// A subcontractor company in the company trade directory.
+export type TradeCompany = {
+  id: string;
+  trade: string;
+  company_name: string;
+  contact_name: string | null;
+  email: string | null;
+  mobile: string | null;
+  extra_emails: string[];
+  notes: string | null;
+  archived_at: string | null;
+};
+
+// One company on a project's trade list.
+export type ProjectTrade = {
+  id: string;
+  scope_note: string | null;
+  app_access: AppAccess;
+  trade_company: TradeCompany;
+};
+
+export type Invite = {
+  id: string;
+  email: string;
+  status: InviteStatus;
+  expires_at: string;
+  company_role: CompanyRole | null;
+  can_author: boolean;
+  project_role: ProjectRole | null;
+  project_trade_id: string | null;
+};
