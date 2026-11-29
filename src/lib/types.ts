@@ -33,3 +33,39 @@ export type FormState = {
   error?: string;
   message?: string;
 };
+
+export type AppAccess = "email_only" | "app";
+
+export type InviteStatus = "pending" | "accepted" | "cancelled";
+
+// A subcontractor company in the company trade directory.
+export type TradeCompany = {
+  id: string;
+  trade: string;
+  company_name: string;
+  contact_name: string | null;
+  email: string | null;
+  mobile: string | null;
+  extra_emails: string[];
+  notes: string | null;
+  archived_at: string | null;
+};
+
+// One company on a project's trade list.
+export type ProjectTrade = {
+  id: string;
+  scope_note: string | null;
+  app_access: AppAccess;
+  trade_company: TradeCompany;
+};
+
+export type Invite = {
+  id: string;
+  email: string;
+  status: InviteStatus;
+  expires_at: string;
+  company_role: CompanyRole | null;
+  can_author: boolean;
+  project_role: ProjectRole | null;
+  project_trade_id: string | null;
+};

@@ -1,19 +1,11 @@
 import { notFound } from "next/navigation";
+import { getProject } from "@/lib/data";
 import { formatNzDate } from "@/lib/format";
-import { createClient } from "@/lib/supabase/server";
 import type { Project } from "@/lib/types";
 
 export default async function ProjectOverviewPage({ params }: PageProps<"/projects/[projectId]">) {
   const { projectId } = await params;
-  const supabase = await createClient();
-
-  // RLS returns no row if this person can't see the project, so they get a 404.
-  const { data } = await supabase
-    .from("projects")
-    .select("id, company_id, name, site_address, client, consent_number, council, start_date, target_completion, status")
-    .eq("id", projectId)
-    .maybeSingle();
-
+  const data = await getProject(projectId);
   if (!data) notFound();
   const project: Project = data;
 
@@ -29,11 +21,6 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-sm text-slate-500">Project overview</p>
-        <h1 className="text-2xl font-semibold">{project.name}</h1>
-      </div>
-
       <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
         <h2 className="mb-3 font-semibold">Project details</h2>
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">

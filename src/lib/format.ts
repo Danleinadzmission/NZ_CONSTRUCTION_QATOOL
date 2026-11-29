@@ -60,3 +60,34 @@ export const NZ_REGIONS = [
   "Otago",
   "Southland",
 ];
+
+// Suggestions for the trade field. People can still type any trade.
+export const COMMON_TRADES = [
+  "Builder",
+  "Plumber",
+  "Drainlayer",
+  "Electrician",
+  "Reo / Steelfix",
+  "Concrete",
+  "Formwork",
+  "Structural steel",
+  "Carpenter",
+  "GIB fixer",
+  "Plasterer",
+  "Painter",
+  "Roofer",
+  "Cladding",
+  "Glazier",
+  "HVAC",
+  "Fire protection",
+  "Waterproofing",
+  "Flooring",
+  "Tiler",
+  "Scaffolder",
+  "Landscaper",
+];
+
+// "Electrician – Sparkline Electrical (Levels 1–3)"
+export function tradeLabel(trade: string, companyName: string, scopeNote?: string | null): string {
+  return `${trade} – ${companyName}${scopeNote ? ` (${scopeNote})` : ""}`;
+}

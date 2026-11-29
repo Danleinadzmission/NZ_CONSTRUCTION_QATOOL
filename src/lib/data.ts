@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { one } from "./rows";
 import { createClient } from "./supabase/server";
 import type { CompanyRole, ProjectSummary } from "./types";
 
@@ -58,9 +59,7 @@ export const getMyMemberships = cache(async (): Promise<Membership[]> => {
   if (error) throw new Error(`Could not load companies: ${error.message}`);
 
   return data.map((row) => {
-    // Supabase can't tell, without generated types, that each member row has one
-    // company, so it types `companies` as a list. Handle both shapes.
-    const company = Array.isArray(row.companies) ? row.companies[0] : row.companies;
+    const company = one(row.companies);
     return {
       companyId: row.company_id,
       companyName: company?.name ?? "",
@@ -74,3 +73,31 @@ export async function getAdminCompanies(): Promise<Membership[]> {
   const memberships = await getMyMemberships();
   return memberships.filter((m) => m.role === "admin");
 }
+
+export type ProjectAccess = {
+  isManager: boolean; // company admin or construction manager: can manage team and trades
+  isStaff: boolean; // also site and H&S managers: can see the whole team and trade list
+};
+
+// What the current user can do on a project. Uses the same database functions as RLS.
+export const getProjectAccess = cache(async (projectId: string): Promise<ProjectAccess> => {
+  const supabase = await createClient();
+  const [manager, staff] = await Promise.all([
+    supabase.rpc("is_project_manager", { target_project_id: projectId }),
+    supabase.rpc("is_project_staff", { target_project_id: projectId }),
+  ]);
+  return { isManager: manager.data === true, isStaff: staff.data === true };
+});
+
+// The project (if this person can see it) with its company name.
+export const getProject = cache(async (projectId: string) => {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("projects")
+    .select(
+      "id, company_id, name, site_address, client, consent_number, council, start_date, target_completion, status",
+    )
+    .eq("id", projectId)
+    .maybeSingle();
+  return data;
+});

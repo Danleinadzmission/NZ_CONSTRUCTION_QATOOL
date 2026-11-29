@@ -2,12 +2,17 @@ import Link from "next/link";
 import { BottomNav, SideNav } from "@/components/AppNav";
 import { LogOutButton } from "@/components/LogOutButton";
 import { ProjectSwitcher } from "@/components/ProjectSwitcher";
-import { getCurrentUser, getMyProjects } from "@/lib/data";
+import { getCurrentUser, getMyMemberships, getMyProjects } from "@/lib/data";
 
 // The app shell: side navigation on laptop, top bar and bottom navigation on phone and tablet.
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser(); // also redirects logged-out visitors to /login
-  const projects = await getMyProjects();
+  const [projects, memberships] = await Promise.all([getMyProjects(), getMyMemberships()]);
+  const nav = {
+    projects,
+    isCompanyMember: memberships.length > 0,
+    isAdmin: memberships.some((m) => m.role === "admin"),
+  };
 
   return (
     <div className="min-h-dvh lg:flex">
@@ -16,7 +21,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           Site QA
         </Link>
         <ProjectSwitcher projects={projects} />
-        <SideNav projects={projects} />
+        <SideNav {...nav} />
         <div className="mt-auto space-y-3 border-t border-slate-200 pt-4">
           <div className="text-sm">
             <p className="font-medium text-slate-900">{user.fullName || user.email}</p>
@@ -39,7 +44,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main className="mx-auto w-full max-w-5xl px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-10">{children}</main>
       </div>
 
-      <BottomNav projects={projects} />
+      <BottomNav {...nav} />
     </div>
   );
 }

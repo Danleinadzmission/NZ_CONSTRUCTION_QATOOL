@@ -5,39 +5,57 @@ import { usePathname } from "next/navigation";
 import type { ProjectSummary } from "@/lib/types";
 import { currentProjectId } from "./currentProject";
 
+type NavProps = {
+  projects: ProjectSummary[];
+  isCompanyMember: boolean; // false for guests (subcontractors, viewers)
+  isAdmin: boolean;
+};
+
 type NavItem = { href: string; label: string; icon: string; active: boolean; disabled?: boolean };
 
-function useNavItems(projects: ProjectSummary[]): NavItem[] {
-  const pathname = usePathname();
-  const projectId = currentProjectId(pathname) ?? projects[0]?.id ?? null;
-  const inProject = currentProjectId(pathname) !== null;
-
+function projectItems(pathname: string, projects: ProjectSummary[]): NavItem[] {
+  const openProject = currentProjectId(pathname);
+  const projectId = openProject ?? projects[0]?.id ?? null;
   return [
     {
       href: "/projects",
       label: "Projects",
       icon: "▦",
-      active: pathname.startsWith("/projects") && !inProject,
+      active: pathname.startsWith("/projects") && !openProject,
     },
     {
       href: projectId ? `/projects/${projectId}` : "/projects",
       label: "Overview",
       icon: "◎",
-      active: inProject,
+      active: openProject !== null,
       disabled: !projectId,
-    },
-    {
-      href: "/account",
-      label: "Account",
-      icon: "◉",
-      active: pathname.startsWith("/account"),
     },
   ];
 }
 
+const accountItem = (pathname: string): NavItem => ({
+  href: "/account",
+  label: "Account",
+  icon: "◉",
+  active: pathname.startsWith("/account"),
+});
+
+function linkClass(item: NavItem, base: string, on: string, off: string) {
+  return `${base} ${item.active ? on : off} ${item.disabled ? "pointer-events-none opacity-40" : ""}`;
+}
+
 // Side navigation for laptop screens.
-export function SideNav({ projects }: { projects: ProjectSummary[] }) {
-  const items = useNavItems(projects);
+export function SideNav({ projects, isCompanyMember, isAdmin }: NavProps) {
+  const pathname = usePathname();
+  const items: NavItem[] = [
+    ...projectItems(pathname, projects),
+    ...(isAdmin ? [{ href: "/people", label: "People and roles", icon: "☺", active: pathname.startsWith("/people") }] : []),
+    ...(isCompanyMember
+      ? [{ href: "/trades", label: "Trade directory", icon: "⚒", active: pathname.startsWith("/trades") }]
+      : []),
+    accountItem(pathname),
+  ];
+
   return (
     <nav className="space-y-1">
       {items.map((item) => (
@@ -46,9 +64,12 @@ export function SideNav({ projects }: { projects: ProjectSummary[] }) {
           href={item.href}
           aria-current={item.active ? "page" : undefined}
           aria-disabled={item.disabled}
-          className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium ${
-            item.active ? "bg-teal-50 text-teal-800" : "text-slate-700 hover:bg-slate-100"
-          } ${item.disabled ? "pointer-events-none opacity-40" : ""}`}
+          className={linkClass(
+            item,
+            "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
+            "bg-teal-50 text-teal-800",
+            "text-slate-700 hover:bg-slate-100",
+          )}
         >
           <span aria-hidden className="w-4 text-center">{item.icon}</span>
           {item.label}
@@ -58,21 +79,39 @@ export function SideNav({ projects }: { projects: ProjectSummary[] }) {
   );
 }
 
-// Bottom navigation for phones and tablets.
-export function BottomNav({ projects }: { projects: ProjectSummary[] }) {
-  const items = useNavItems(projects);
+// Bottom navigation for phones and tablets. Company pages sit under one "Company" tab.
+export function BottomNav({ projects, isCompanyMember }: NavProps) {
+  const pathname = usePathname();
+  const items: NavItem[] = [
+    ...projectItems(pathname, projects),
+    ...(isCompanyMember
+      ? [
+          {
+            href: "/company",
+            label: "Company",
+            icon: "⌂",
+            active: ["/company", "/people", "/trades"].some((p) => pathname.startsWith(p)),
+          },
+        ]
+      : []),
+    accountItem(pathname),
+  ];
+
   return (
     <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
-      <ul className="grid grid-cols-3">
+      <ul className={`grid ${items.length === 4 ? "grid-cols-4" : "grid-cols-3"}`}>
         {items.map((item) => (
           <li key={item.label}>
             <Link
               href={item.href}
               aria-current={item.active ? "page" : undefined}
               aria-disabled={item.disabled}
-              className={`flex flex-col items-center gap-0.5 py-2.5 text-xs font-medium ${
-                item.active ? "text-teal-700" : "text-slate-500"
-              } ${item.disabled ? "pointer-events-none opacity-40" : ""}`}
+              className={linkClass(
+                item,
+                "flex flex-col items-center gap-0.5 py-2.5 text-xs font-medium",
+                "text-teal-700",
+                "text-slate-500",
+              )}
             >
               <span aria-hidden className="text-lg leading-none">{item.icon}</span>
               {item.label}
