@@ -8,12 +8,14 @@ export function ProjectTabs({ projectId }: { projectId: string }) {
   const base = `/projects/${projectId}`;
   const tabs = [
     { href: base, label: "Overview" },
+    { href: `${base}/sheets`, label: "QA sheets" },
+    { href: `${base}/items`, label: "All items" },
     { href: `${base}/team`, label: "Team" },
     { href: `${base}/trades`, label: "Trades" },
   ];
   return (
     <nav className="-mx-4 overflow-x-auto border-b border-slate-200 px-4 sm:mx-0 sm:px-0">
-      <ul className="flex gap-1">
+      <ul className="flex gap-1 whitespace-nowrap">
         {tabs.map((tab) => {
           const active = tab.href === base ? pathname === base : pathname.startsWith(tab.href);
           return (

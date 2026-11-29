@@ -1,0 +1,119 @@
+import "server-only";
+import { cache } from "react";
+import { getProjectAccess } from "../data";
+import { tradeLabel } from "../format";
+import { one } from "../rows";
+import { createClient } from "../supabase/server";
+import type { ProjectRole, QaItem, QaSection, QaStatus } from "../types";
+import type { QaRole } from "./status";
+
+// Every loader runs as the logged-in person, so RLS decides what comes back.
+
+export const ITEM_COLUMNS =
+  "id, section_id, sheet_id, title, requirement, source, is_hold_point, position, status, status_changed_at, assigned_user_id, assigned_trade_id, reminder_date, reminder_channel, first_failed_at, last_failed_at";
+
+export const getQaRole = cache(async (projectId: string): Promise<QaRole> => {
+  const access = await getProjectAccess(projectId);
+  if (access.isManager) return "manager";
+  if (access.isStaff) return "staff";
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("my_project_role", { target_project_id: projectId });
+  return (data as ProjectRole | null) === "subcontractor" ? "subcontractor" : "viewer";
+});
+
+export type AssigneeOption = { value: string; label: string; group: "People" | "Trades" };
+
+// People on the project and the project's trades, for "Assigned to" pickers.
+// Values are "user:<id>" or "trade:<id>".
+export const getAssigneeOptions = cache(async (projectId: string) => {
+  const supabase = await createClient();
+  const [{ data: members }, { data: trades }] = await Promise.all([
+    supabase.from("project_members").select("user_id, profiles(full_name, email)").eq("project_id", projectId),
+    supabase
+      .from("project_trades")
+      .select("id, scope_note, trade_companies(trade, company_name)")
+      .eq("project_id", projectId),
+  ]);
+  const people: AssigneeOption[] = (members ?? [])
+    .map((m) => {
+      const p = one(m.profiles);
+      return { value: `user:${m.user_id}`, label: p?.full_name || p?.email || "Someone", group: "People" as const };
+    })
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const tradeOptions: AssigneeOption[] = (trades ?? [])
+    .map((t) => {
+      const c = one(t.trade_companies);
+      return {
+        value: `trade:${t.id}`,
+        label: c ? tradeLabel(c.trade, c.company_name, t.scope_note) : "Trade",
+        group: "Trades" as const,
+      };
+    })
+    .sort((a, b) => a.label.localeCompare(b.label));
+  return [...people, ...tradeOptions];
+});
+
+export function assigneeValue(item: { assigned_user_id: string | null; assigned_trade_id: string | null }): string {
+  if (item.assigned_user_id) return `user:${item.assigned_user_id}`;
+  if (item.assigned_trade_id) return `trade:${item.assigned_trade_id}`;
+  return "";
+}
+
+export type SheetSummary = {
+  id: string;
+  name: string;
+  level_zone: string | null;
+  project_trade_id: string | null;
+  assigned_to: string | null;
+};
+
+// A sheet with its sections and items (with comment counts).
+export async function getSheet(sheetId: string) {
+  const supabase = await createClient();
+  const [{ data: sheet }, { data: sections }, { data: items }] = await Promise.all([
+    supabase
+      .from("qa_sheets")
+      .select("id, project_id, name, level_zone, project_trade_id, assigned_to, template_id, templates(name)")
+      .eq("id", sheetId)
+      .maybeSingle(),
+    supabase.from("qa_sections").select("id, title, position").eq("sheet_id", sheetId).is("removed_at", null).order("position"),
+    supabase
+      .from("qa_items")
+      .select(`${ITEM_COLUMNS}, qa_comments(count)`)
+      .eq("sheet_id", sheetId)
+      .is("removed_at", null)
+      .order("position"),
+  ]);
+  if (!sheet) return null;
+
+  const qaItems: QaItem[] = (items ?? []).map(({ qa_comments, ...item }) => ({
+    ...item,
+    comment_count: one(qa_comments as { count: number }[] | null)?.count ?? 0,
+  }));
+  return {
+    sheet: { ...sheet, template_name: one(sheet.templates)?.name ?? null },
+    sections: (sections ?? []) as QaSection[],
+    items: qaItems,
+  };
+}
+
+// Items across a project, with the sheet details the lists and filters need.
+export async function getProjectItems(projectId: string) {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("qa_items")
+    .select(`${ITEM_COLUMNS}, qa_sheets(name, level_zone, project_trade_id)`)
+    .eq("project_id", projectId)
+    .is("removed_at", null)
+    .order("position");
+  return (data ?? []).map(({ qa_sheets, ...item }) => {
+    const sheet = one(qa_sheets);
+    return {
+      ...item,
+      status: item.status as QaStatus,
+      sheet_name: sheet?.name ?? "",
+      level_zone: (sheet?.level_zone as string | null) ?? null,
+      sheet_trade_id: (sheet?.project_trade_id as string | null) ?? null,
+    };
+  });
+}
