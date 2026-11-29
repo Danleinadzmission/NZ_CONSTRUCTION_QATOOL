@@ -3,30 +3,18 @@
 //
 // Needs the local stack running with seed data:  npm run db:start  (and db:reset if needed)
 
-import { execSync } from "node:child_process";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { anonClient, checkDatabase, ids, serviceClient, signInAs } from "./helpers";
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
-const PASSWORD = "password123";
-
-// Seed IDs (see supabase/seed.sql)
-const KAURI = "c0000000-0000-0000-0000-000000000001";
-const OTHER_COMPANY = "c0000000-0000-0000-0000-000000000002";
-const PONSONBY = "b0000000-0000-0000-0000-000000000001";
-const HAMILTON = "b0000000-0000-0000-0000-000000000002";
-const RICCARTON = "b0000000-0000-0000-0000-000000000003";
+const KAURI = ids.kauri;
+const OTHER_COMPANY = ids.otherCompany;
+const PONSONBY = ids.ponsonby;
+const HAMILTON = ids.hamilton;
+const RICCARTON = ids.riccarton;
 const SEED_PROJECTS = [PONSONBY, HAMILTON, RICCARTON];
-const MANAGER_ID = "a0000000-0000-0000-0000-000000000002";
-const SUB_ID = "a0000000-0000-0000-0000-000000000003";
-
-async function signInAs(email: string): Promise<SupabaseClient> {
-  const client = createClient(url, anonKey, { auth: { persistSession: false } });
-  const { error } = await client.auth.signInWithPassword({ email, password: PASSWORD });
-  if (error) throw new Error(`Could not sign in as ${email}: ${error.message}. Have you run npm run db:reset?`);
-  return client;
-}
+const MANAGER_ID = ids.manager;
+const SUB_ID = ids.sub;
 
 // IDs of the seed projects this client can see.
 async function visibleSeedProjects(client: SupabaseClient): Promise<string[]> {
@@ -42,14 +30,7 @@ let other: SupabaseClient;
 const createdProjectIds: string[] = [];
 
 beforeAll(async () => {
-  if (!url || !anonKey) {
-    throw new Error("Missing Supabase settings. Copy .env.example to .env.local and fill it in.");
-  }
-  try {
-    await fetch(`${url}/auth/v1/health`);
-  } catch {
-    throw new Error(`Can't reach Supabase at ${url}. Start it with: npm run db:start`);
-  }
+  await checkDatabase();
   [admin, manager, sub, other] = await Promise.all([
     signInAs("admin@kauri.test"),
     signInAs("manager@kauri.test"),
@@ -58,15 +39,10 @@ beforeAll(async () => {
   ]);
 });
 
-// Remove projects the tests created. Uses the local secret key from `supabase status`,
-// which skips RLS, so it's never stored in a file.
+// Remove projects the tests created (the secret key skips RLS).
 afterAll(async () => {
   if (createdProjectIds.length === 0) return;
-  const status = execSync("npx supabase status -o env", { encoding: "utf8" });
-  const secret = /^(?:SECRET_KEY|SERVICE_ROLE_KEY)="?([^"\n]+)"?/m.exec(status)?.[1];
-  if (!secret) return;
-  const service = createClient(url, secret, { auth: { persistSession: false } });
-  await service.from("projects").delete().in("id", createdProjectIds);
+  await serviceClient().from("projects").delete().in("id", createdProjectIds);
 });
 
 describe("seeing projects", () => {
@@ -94,7 +70,7 @@ describe("seeing projects", () => {
   });
 
   it("logged-out visitors see nothing", async () => {
-    const anon = createClient(url, anonKey, { auth: { persistSession: false } });
+    const anon = anonClient();
     const { data } = await anon.from("projects").select("id");
     expect(data ?? []).toEqual([]);
   });

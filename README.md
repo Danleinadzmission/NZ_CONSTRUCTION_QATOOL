@@ -2,7 +2,7 @@
 
 Mobile-first quality assurance and H&S app for NZ commercial construction. Build QA sheets (or generate them from specs with AI), tick, photo and assign items on site, track defects by trade, and export council-ready CCC evidence packs.
 
-> Status: stage 1 (foundations) built: accounts, company workspaces, projects and roles.
+> Status: stages 1–2 built: accounts, company workspaces, projects and roles, invites, people and roles, the trade directory and project trade lists.
 
 ## What it does
 
@@ -43,6 +43,6 @@ npm run dev                  # http://localhost:3000
 npm test                     # unit and RLS tests (needs the database running)
 ```
 
-Log in with a seed user (password `password123`), such as `admin@kauri.test`, or sign up to create a new company. Password reset emails show up in Mailpit at http://127.0.0.1:54424.
+Log in with a seed user (password `password123`), such as `admin@kauri.test`, or sign up to create a new company. All emails (invites, password resets, "added to project") show up in Mailpit at http://127.0.0.1:54424.
 
 More commands are listed in [`CLAUDE.md`](CLAUDE.md#common-commands).

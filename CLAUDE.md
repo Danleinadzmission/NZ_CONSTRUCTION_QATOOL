@@ -52,14 +52,25 @@ Wireframes: https://www.figma.com/design/HjXy4o5H41HoAAN5cOi5Pc (page "Desktop â
 
 Local services: Supabase API http://127.0.0.1:54421, Studio http://127.0.0.1:54423, Mailpit (test emails) http://127.0.0.1:54424. Supabase ports are 544xx, not the default 543xx, because Windows reserves 54225â€“54324 on this machine.
 
-Seed logins (password `password123`): `admin@kauri.test` (company admin), `manager@kauri.test` (construction manager on Ponsonby), `sub@kauri.test` (subcontractor guest on Hamilton), `other@other.test` (admin of a second company).
+Seed logins (password `password123`): `admin@kauri.test` (company admin), `manager@kauri.test` (construction manager on Ponsonby), `sub@kauri.test` (subcontractor guest on Hamilton, linked to Kiwi Plumbing), `other@other.test` (admin of a second company). Kauri has 8 trade directory companies, trade lists on both projects, and a pending invite for `newstaff@kauri.test`.
+
+Who can do what (enforced by RLS, see `supabase/migrations/`):
+- Company admins: everything in their company, including people, roles, authoring rights and the trade directory.
+- Construction managers: their project's team (add company members directly, invite guests) and its trade list.
+- Site and H&S managers: see the whole project team and trade list.
+- Guests (subcontractors, viewers): only their own project, their own trade entry, and the site staff on it.
 
 ### Code layout
 
 - `src/app/(auth)/`: log in, sign up, forgot and reset password, and their server actions
 - `src/app/(app)/`: logged-in pages inside the app shell (sidebar on laptop, bottom navigation on phone)
-- `src/lib/supabase/`: Supabase clients. `src/proxy.ts` refreshes the session and redirects logged-out visitors
-- `src/lib/data.ts`: server-side data helpers (current user, my projects, memberships)
+  - `people/` (company admins), `trades/` (trade directory), `company/` (phone hub), `onboarding/team/`
+  - `projects/[projectId]/` has tabs: overview, `team/` and `trades/`
+- `src/app/invite/[token]/`: accept an invite (works logged out)
+- `src/lib/supabase/`: Supabase clients. `admin.ts` uses the secret key and skips RLS: only use it after an RLS-checked step. `src/proxy.ts` refreshes the session and redirects logged-out visitors
+- `src/lib/data.ts`: server-side data helpers (current user, my projects, memberships, project access)
+- `src/lib/invites.ts`: create, resend and cancel invites. `src/lib/email.ts` sends email (Resend if `RESEND_API_KEY` is set, otherwise Mailpit); wording is in `src/lib/emails.ts`
+- `src/components/actions.tsx`: small buttons, drop-downs and toggles that run a server action and show the result
 - `supabase/migrations/`: schema and RLS policies. `supabase/seed.sql`: local dev data
 - `tests/`: Vitest tests, including RLS tests that run against the local database
 - Next.js 16 has breaking changes from older versions (e.g. `middleware` is now `proxy`). Check `node_modules/next/dist/docs/` before using a Next.js API
