@@ -5,7 +5,7 @@ import { SsoButtons } from "../SsoButtons";
 export const metadata = { title: "Log in" };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const { error } = await searchParams;
+  const { error, next } = await searchParams;
   return (
     <div className="space-y-6">
       <h1 className="text-xl font-semibold text-slate-900">Log in</h1>
@@ -14,7 +14,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           That link has expired or was already used. Try again.
         </p>
       )}
-      <LoginForm />
+      <LoginForm next={typeof next === "string" ? next : undefined} />
       <SsoButtons />
       <p className="text-center text-sm text-slate-600">
         New here?{" "}

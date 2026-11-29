@@ -10,6 +10,11 @@ function text(formData: FormData, key: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+// Only allow redirects to pages on this site, e.g. "/invite/abc".
+async function safeNext(value: FormDataEntryValue | string | null | undefined): Promise<string> {
+  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//") ? value : "/projects";
+}
+
 async function siteOrigin(): Promise<string> {
   const h = await headers();
   return h.get("origin") ?? `http://${h.get("host") ?? "localhost:3000"}`;
@@ -26,7 +31,7 @@ export async function logIn(_prev: FormState, formData: FormData): Promise<FormS
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return { error: "Email or password is incorrect." };
 
-  redirect("/projects");
+  redirect(await safeNext(formData.get("next")));
 }
 
 export async function signUp(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -51,7 +56,7 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
     options: {
       // The database sign-up trigger reads these to create the profile and company.
       data: { full_name: fullName, mobile, company_name: companyName, region },
-      emailRedirectTo: `${await siteOrigin()}/auth/confirm?next=/projects`,
+      emailRedirectTo: `${await siteOrigin()}/auth/confirm?next=/onboarding/team`,
     },
   });
   if (error) return { error: error.message };
@@ -61,7 +66,8 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
     return { message: "Check your email for a link to confirm your account." };
   }
 
-  redirect("/projects");
+  // Onboarding: invite the team (can be skipped).
+  redirect("/onboarding/team");
 }
 
 export async function logOut() {
