@@ -31,7 +31,7 @@ export default async function SheetsPage({ params, searchParams }: PageProps<"/p
       )
       .eq("project_id", projectId)
       .order("created_at"),
-    supabase.from("qa_items").select("id, sheet_id, status, first_failed_at").eq("project_id", projectId).is("removed_at", null),
+    supabase.from("qa_items").select("id, sheet_id, status, status_changed_at, first_failed_at").eq("project_id", projectId).is("removed_at", null),
     supabase.from("profiles").select("qa_sheets_mine_only").eq("id", me.id).single(),
   ]);
   const { data: isAdmin } = await supabase.rpc("is_company_admin", { target_company_id: project?.company_id });
@@ -69,7 +69,7 @@ export default async function SheetsPage({ params, searchParams }: PageProps<"/p
   const progressed = new Set<string>();
   if (removable.length) {
     for (const i of items ?? []) {
-      if (removable.includes(i.sheet_id) && (["pass", "fail", "na"].includes(i.status) || i.first_failed_at)) progressed.add(i.sheet_id);
+      if (removable.includes(i.sheet_id) && (i.status !== "not_started" || i.status_changed_at || i.first_failed_at)) progressed.add(i.sheet_id);
     }
     const itemSheet = new Map((items ?? []).map((i) => [i.id, i.sheet_id]));
     const [{ data: photos }, { data: comments }, { data: defects }] = await Promise.all([

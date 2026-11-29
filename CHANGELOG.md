@@ -1,5 +1,10 @@
 # Changelog
 
+## A sheet with any work on it can't be deleted (29 Nov 2026)
+
+**Changed**
+- Deleting a QA sheet now also needs every item to still be Not started and never changed. A sheet with an item In progress (or one that was In progress and set back) can only be archived, like one with a Pass, Fail or N/A, photos, comments or defects.
+
 ## QA sheets list tweaks (29 Nov 2026)
 
 **Added**
