@@ -2,12 +2,22 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { photoUrl } from "@/lib/photos/paths";
-import type { FormState, SheetPhoto } from "@/lib/types";
+import type { FormState } from "@/lib/types";
 
 type Option = { value: string; label: string };
 
+// What the viewer needs from a photo. QA photos load from /api/photos; others
+// (defect photos) pass their own address in src.
+export type LightboxPhoto = {
+  id: string;
+  stamp_text: string;
+  project_trade_id?: string | null;
+  src?: string;
+  caption?: string; // e.g. "Fix photo"
+};
+
 // Full-screen photo viewer: swipe, arrow keys or buttons to move between photos.
-export function Lightbox({
+export function Lightbox<T extends LightboxPhoto>({
   photos,
   startId,
   trades,
@@ -17,12 +27,12 @@ export function Lightbox({
   onRemove,
   onClose,
 }: {
-  photos: SheetPhoto[];
+  photos: T[];
   startId: string;
   trades: Option[];
-  canChangeTrade: (photo: SheetPhoto) => boolean;
+  canChangeTrade: (photo: T) => boolean;
   canRemove: boolean;
-  onTrade: (photoId: string, tradeId: string | null) => Promise<FormState>;
+  onTrade?: (photoId: string, tradeId: string | null) => Promise<FormState>;
   onRemove: (photoId: string, reason: string) => Promise<FormState>;
   onClose: () => void;
 }) {
@@ -69,7 +79,7 @@ export function Lightbox({
         }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- private photos come from our own API */}
-        <img src={photoUrl(photo.id, "stamped")} alt={`Photo: ${when}`} className="max-h-full max-w-full object-contain" />
+        <img src={photo.src ?? photoUrl(photo.id, "stamped")} alt={`Photo: ${when}`} className="max-h-full max-w-full object-contain" />
         {index > 0 && (
           <button type="button" onClick={() => go(-1)} aria-label="Previous photo" className="absolute left-2 rounded-full bg-black/60 px-4 py-3 text-xl">
             ‹
@@ -83,11 +93,12 @@ export function Lightbox({
       </div>
 
       <div className="space-y-2 p-4 text-sm">
+        {photo.caption && <p className="font-semibold">{photo.caption}</p>}
         <p data-testid="photo-stamp">{when}</p>
         <p className="text-slate-300">{where}</p>
         {result.error && <p role="alert" className="text-red-300">{result.error}</p>}
         <div className="flex flex-wrap items-center gap-3">
-          {canChangeTrade(photo) ? (
+          {canChangeTrade(photo) && onTrade ? (
             <label className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
               <span className="shrink-0 text-slate-300">Trade</span>
               <select

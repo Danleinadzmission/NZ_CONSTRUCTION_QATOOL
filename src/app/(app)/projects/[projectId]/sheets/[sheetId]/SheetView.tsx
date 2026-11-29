@@ -36,7 +36,7 @@ type Patch = { id: string; changes: Partial<QaItem> };
 // The photo upload queue covers the whole sheet, so closing an item doesn't stop uploads.
 export function SheetView(props: Props) {
   return (
-    <PhotoQueueProvider projectId={props.projectId} sheetId={props.sheet.id} projectName={props.projectName} personName={props.me.name}>
+    <PhotoQueueProvider projectId={props.projectId} scope={props.sheet.id} projectName={props.projectName} personName={props.me.name}>
       <SheetSections {...props} />
     </PhotoQueueProvider>
   );
@@ -63,7 +63,7 @@ function SheetSections({
   const photoCount = (itemId: string) => {
     const saved = photos.filter((p) => p.item_id === itemId);
     const savedIds = new Set(saved.map((p) => p.id));
-    return saved.length + queue.photos.filter((q) => q.itemId === itemId && !savedIds.has(q.id) && q.state !== "failed").length;
+    return saved.length + queue.photos.filter((q) => q.ownerId === itemId && !savedIds.has(q.id) && q.state !== "failed").length;
   };
   // Status changes show straight away, then the server's copy replaces them.
   const [shownItems, applyPatch] = useOptimistic(items, (state: QaItem[], patch: Patch) =>

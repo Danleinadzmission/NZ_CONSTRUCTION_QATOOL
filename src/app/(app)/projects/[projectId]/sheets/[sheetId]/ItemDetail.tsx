@@ -221,7 +221,7 @@ export function ItemDetail({
                 setCommentFiles(null);
                 // Photos on a comment upload in the background, linked to it.
                 if (attached && res.commentId) {
-                  queue.addFiles(attached.files, { itemId: item.id, commentId: res.commentId, source: attached.source });
+                  queue.addFiles(attached.files, { ownerId: item.id, commentId: res.commentId, source: attached.source });
                 }
               });
             }}
