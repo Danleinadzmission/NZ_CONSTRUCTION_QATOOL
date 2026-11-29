@@ -2,7 +2,7 @@
 
 Mobile-first quality assurance and H&S app for NZ commercial construction. Build QA sheets (or generate them from specs with AI), tick, photo and assign items on site, track defects by trade, and export council-ready CCC evidence packs.
 
-> Status: stages 1–3 built: accounts, company workspaces, projects and roles, invites, people and roles, the trade directory, project trade lists, the template library and QA sheets.
+> Status: stages 1–4 built: accounts, company workspaces, projects and roles, invites, people and roles, the trade directory, project trade lists, the template library, QA sheets and stamped photos.
 
 ## What it does
 
@@ -47,3 +47,19 @@ npm run test:e2e             # Playwright end-to-end tests (first time: sudo npx
 Log in with a seed user (password `password123`), such as `admin@kauri.test`, or sign up to create a new company. All emails (invites, password resets, "added to project") show up in Mailpit at http://127.0.0.1:54424.
 
 More commands are listed in [`CLAUDE.md`](CLAUDE.md#common-commands).
+
+### Testing on your phone
+
+GPS needs HTTPS, and the phone has to reach the dev server over Wi-Fi. One-time setup on Windows:
+
+1. Create `C:\Users\<you>\.wslconfig` containing:
+   ```
+   [wsl2]
+   networkingMode=mirrored
+   ```
+   then run `wsl --shutdown` in PowerShell and reopen your terminal.
+2. Allow port 3000 through Windows Firewall (PowerShell as administrator):
+   ```
+   New-NetFirewallRule -DisplayName "Site QA dev" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow
+   ```
+3. Run `npm run dev:lan`, find your PC's Wi-Fi address with `ipconfig` (IPv4 Address), and open `https://<that address>:3000` on your phone. Accept the certificate warning once.

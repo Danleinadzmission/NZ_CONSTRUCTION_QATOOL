@@ -42,9 +42,10 @@ Wireframes: https://www.figma.com/design/HjXy4o5H41HoAAN5cOi5Pc (page "Desktop â
 | --- | --- |
 | Start the local database (Docker must be running) | `npm run db:start` |
 | Stop the local database | `npm run db:stop` |
-| Reset the database (re-runs all migrations and `supabase/seed.sql`) | `npm run db:reset` |
+| Reset the database (re-runs all migrations, `supabase/seed.sql`, then adds sample photos) | `npm run db:reset` |
 | New migration | `npm run db:new -- <name>` (creates `supabase/migrations/<timestamp>_<name>.sql`) |
 | Dev server (http://localhost:3000) | `npm run dev` |
+| Dev server for phones on the Wi-Fi (HTTPS, needed for GPS) | `npm run dev:lan`, then open `https://<PC's Wi-Fi IP>:3000` on the phone |
 | Tests (needs the local database running) | `npm test` (or `npm run test:watch`) |
 | End-to-end tests (Playwright; uses the dev server if running, otherwise starts it) | `npm run test:e2e` (add `-- --project=phone` or `--project=laptop` to run one) |
 | Lint | `npm run lint` |
@@ -63,6 +64,14 @@ Who can do what (enforced by RLS, see `supabase/migrations/`):
 - QA templates: only people with authoring rights create, edit and publish them.
 - QA sheets: admins and construction managers create sheets and add, edit, move or remove items. Site and H&S managers set any status, assign and set reminders. Subcontractors see their trade's sheets and items assigned to them or their trade, comment, and switch between Not started and In progress only. Viewers read only.
 - Item rules that RLS can't express (which fields each role may change) are in the `guard_qa_item_update` trigger. The history (`qa_events`) is written only by triggers.
+- Photos: anyone who can comment on an item (staff and subcontractors, not viewers) can add photos. The uploader or site staff can change a photo's trade. Only admins and construction managers can remove a photo, with a reason; it's hidden, never deleted. Stamp and evidence fields can't be changed (`guard_qa_photo_update`).
+
+### Photos
+
+- Stamping happens in the browser (`src/lib/photos/process.ts`): resize to 2000px, thumbnail, EXIF time, GPS, and a canvas-drawn stamp strip. The server (`src/app/api/photos/route.ts`) rebuilds the same stamp text (`src/lib/photos/stamp.ts`) with the name and project from the login and item, and saves it on the `qa_photos` record.
+- The browser only talks to Next: uploads go to `POST /api/photos`, and images load from `GET /api/photos/[id]/[stamped|original|thumb]`. Both run as the logged-in user, so RLS and storage policies apply.
+- Storage: private bucket `qa-photos`, files at `{company}/{project}/{item}/{photo}/{variant}.jpg`.
+- Upload queue (`src/components/photos/PhotoQueue.tsx`): retries 3 times (2s, 5s, 15s), then "Tap to retry"; waiting photos are kept in IndexedDB so a refresh doesn't lose them.
 
 ### Code layout
 
@@ -78,7 +87,8 @@ Who can do what (enforced by RLS, see `supabase/migrations/`):
 - `src/app/(app)/templates/`: template library and builder. `src/app/(app)/tasks/`: My tasks
 - `src/app/(app)/projects/[projectId]/sheets/`: QA sheets list, new sheet, and the sheet page (`[sheetId]/SheetView.tsx` and friends). `items/`: the All items team QA list
 - `src/lib/qa/`: progress roll-up, status rules, filters and data loaders for QA
-- `e2e/`: Playwright end-to-end tests
+- `e2e/`: Playwright end-to-end tests (`e2e/fixtures/` has test images)
+- `scripts/seed-photos.mjs`: sample photos for local dev (run by `npm run db:reset`)
 - `supabase/migrations/`: schema and RLS policies. `supabase/seed.sql`: local dev data
 - `tests/`: Vitest tests, including RLS tests that run against the local database
 - Next.js 16 has breaking changes from older versions (e.g. `middleware` is now `proxy`). Check `node_modules/next/dist/docs/` before using a Next.js API

@@ -1,5 +1,24 @@
 # Changelog
 
+## Stage 4 – Photos (29 Nov 2026)
+
+**Added**
+- "+ Photo" on an open item. On phone you choose Take photo (camera) or Choose photos (gallery, several at once); on laptop it opens a file picker. Photos can also be attached to a comment.
+- Trade tagging straight after taking a photo: trade buttons, most used first, plus Skip. It can also set the item's trade if it has none. The trade shows as a label on the thumbnail and can be changed later.
+- Items have their own Trade, separate from Assigned to. Subcontractors also see items tagged to their trade, and the All items trade filter matches it.
+- Photo stamps. Every photo gets a strip burned along the bottom with NZ date and time, GPS (or "Location unavailable"), project and the person who took it. The same details are saved on the photo record. Both stamped and unstamped (resized) copies are kept; the app shows the stamped one.
+- Uploads for site signal: photos are resized to 2000px and compressed before upload, with progress on each thumbnail. Failed uploads retry automatically 3 times, then show "Tap to retry". Waiting photos are kept in the browser, so a refresh doesn't lose them.
+- Photo counts on item rows and section headers, a full-screen viewer (swipe, arrow keys and buttons), and photo entries (added, tagged, removed) in the item history.
+- Photos tab on each project: newest first, with filters for trade, sheet, person and date. Tapping a photo opens its item.
+- Storage in a private Supabase bucket, with policies matching the item's permissions. Photos load through the app, so only people who can see the item can load its photos.
+- Managers can remove a photo with a reason. It's hidden, never deleted, and the removal is logged.
+- `npm run dev:lan` for testing on a phone over the local network (HTTPS, needed for GPS).
+- Seed: 4 sample photos on Ground floor slab.
+- Tests: 112 Vitest tests (20 new) covering stamp text, trade order, retry rules, adding and tagging photos, storage access from another project or company, removal logging and evidence protection. Two Playwright photo tests: stamp and trade, and retry after a dropped upload.
+
+**Notes**
+- Phone testing needs WSL mirrored networking and a Windows Firewall rule for port 3000 (see README).
+
 ## Stage 3 – QA sheets (29 Nov 2026)
 
 **Added**
