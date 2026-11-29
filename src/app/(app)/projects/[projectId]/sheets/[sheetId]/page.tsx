@@ -25,7 +25,7 @@ export default async function SheetPage({ params, searchParams }: PageProps<"/pr
   const tradeUsage: Record<string, number> = {};
   for (const row of usage ?? []) tradeUsage[row.project_trade_id] = (tradeUsage[row.project_trade_id] ?? 0) + 1;
   if (!data || data.sheet.project_id !== projectId) notFound();
-  const { sheet, sections, items, photos } = data;
+  const { sheet, sections, items, photos, reminders } = data;
 
   const tradeName = options.trades.find((t) => t.value === sheet.project_trade_id)?.label;
   const personName = options.people.find((p) => p.value === sheet.assigned_to)?.label;
@@ -58,6 +58,7 @@ export default async function SheetPage({ params, searchParams }: PageProps<"/pr
         people={options.people}
         initialItemId={typeof item === "string" ? item : null}
         photos={photos}
+        reminders={reminders}
         tradeUsage={tradeUsage}
         me={{ id: me.id, name: me.fullName || me.email }}
         projectName={project?.name ?? ""}

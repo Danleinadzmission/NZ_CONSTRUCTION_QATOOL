@@ -49,13 +49,18 @@ describe("history", () => {
   it("logs each status, assignee and reminder change with who made it", async () => {
     await manager.from("qa_items").update({ status: "fail" }).eq("id", itemId);
     await manager.from("qa_items").update({ assigned_user_id: ids.site }).eq("id", itemId);
-    await site.from("qa_items").update({ reminder_date: "2026-12-10", reminder_channel: "text" }).eq("id", itemId);
+    await site.rpc("set_item_reminder", {
+      target_item_id: itemId,
+      reminder_due_at: "2027-01-10T18:00:00Z",
+      reminder_send_to: "both",
+      reminder_channel: "email",
+    });
     await site.from("qa_items").update({ status: "pass" }).eq("id", itemId);
 
     expect(await events()).toEqual([
       { kind: "status", old_value: "not_started", new_value: "fail", actor_id: ids.manager },
       { kind: "assigned", old_value: null, new_value: "Sina Site", actor_id: ids.manager },
-      { kind: "reminder", old_value: null, new_value: "2026-12-10 text", actor_id: ids.site },
+      { kind: "reminder", old_value: null, new_value: "2027-01-10T18:00:00Z|both|email", actor_id: ids.site },
       { kind: "status", old_value: "fail", new_value: "pass", actor_id: ids.site },
     ]);
   });

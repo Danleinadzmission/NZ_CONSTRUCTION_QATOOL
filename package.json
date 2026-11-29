@@ -15,7 +15,8 @@
     "db:new": "supabase migration new",
     "test:e2e": "playwright test",
     "db:seed-photos": "node scripts/seed-photos.mjs",
-    "dev:lan": "next dev --experimental-https -H 0.0.0.0"
+    "dev:lan": "next dev --experimental-https -H 0.0.0.0",
+    "reminders:run": "node scripts/run-reminders.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

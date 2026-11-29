@@ -210,17 +210,41 @@ update public.qa_items set status = 'pass' where id = '92000000-0000-0000-0000-0
 insert into public.qa_comments (item_id, author_id, body) values
   ('92000000-0000-0000-0000-000000000005', 'a0000000-0000-0000-0000-000000000002', 'Extra chairs added, rechecked at 55mm.');
 
--- Mesh laps: open fail, assigned to Ironclad Reo with a reminder.
+-- Mesh laps: open fail, assigned to Ironclad Reo, with a reminder in 2 days at 7:00am NZ time.
 update public.qa_items
-set status = 'fail', assigned_trade_id = 'e0000000-0000-0000-0000-000000000003',
-    reminder_date = current_date + 2, reminder_channel = 'email'
+set status = 'fail', assigned_trade_id = 'e0000000-0000-0000-0000-000000000003'
 where id = '92000000-0000-0000-0000-000000000006';
+select public.set_item_reminder('92000000-0000-0000-0000-000000000006',
+  (((now() at time zone 'Pacific/Auckland')::date + 2) + time '07:00') at time zone 'Pacific/Auckland',
+  'both', 'email');
 insert into public.qa_comments (item_id, author_id, body) values
   ('92000000-0000-0000-0000-000000000006', 'a0000000-0000-0000-0000-000000000002', 'Laps at 150mm on the east bay. Spec needs 225mm.');
 
 update public.qa_items set status = 'in_progress' where id = '92000000-0000-0000-0000-000000000007';
 update public.qa_items set status = 'in_progress', assigned_user_id = 'a0000000-0000-0000-0000-000000000005'
 where id = '92000000-0000-0000-0000-000000000010';
+
+-- Stage 5: Sina Site has one overdue item and one due later today.
+-- Electrical conduits: a reminder that went yesterday and is still open (overdue).
+insert into public.qa_reminders (id, item_id, sheet_id, project_id, due_at, send_to, channel, created_by)
+values ('95000000-0000-0000-0000-000000000001', '92000000-0000-0000-0000-000000000010',
+  '90000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001',
+  now() - interval '1 day', 'assignee', 'email', 'a0000000-0000-0000-0000-000000000002');
+update public.qa_reminders set status = 'sent', processed_at = now() - interval '1 day', note = 'Sina Site'
+where id = '95000000-0000-0000-0000-000000000001';
+update public.qa_events set created_at = now() - interval '1 day'
+where item_id = '92000000-0000-0000-0000-000000000010' and kind in ('reminder', 'reminder_sent');
+
+-- Starter bars: assigned to Sina, with a reminder later today.
+update public.qa_items set assigned_user_id = 'a0000000-0000-0000-0000-000000000005'
+where id = '92000000-0000-0000-0000-000000000007';
+insert into public.qa_reminders (item_id, sheet_id, project_id, due_at, send_to, channel, created_by)
+values ('92000000-0000-0000-0000-000000000007', '90000000-0000-0000-0000-000000000001',
+  'b0000000-0000-0000-0000-000000000001',
+  greatest(now() + interval '1 minute',
+    least(now() + interval '3 hours',
+      ((now() at time zone 'Pacific/Auckland')::date + time '23:59') at time zone 'Pacific/Auckland')),
+  'assignee', 'email', 'a0000000-0000-0000-0000-000000000002');
 
 -- Spread the history over the last few days so it reads like real use.
 update public.qa_events set created_at = now() - interval '3 days'
@@ -262,3 +286,11 @@ update public.qa_items set status = 'pass' where id = '94000000-0000-0000-0000-0
 update public.qa_items set status = 'pass' where id = '94000000-0000-0000-0000-000000000004';
 
 select set_config('request.jwt.claims', '{}', false);
+
+-- Notifications (stage 5) ------------------------------------------------------
+-- The changes above made notifications as they went (e.g. Sina was assigned two
+-- items). Keep them in the app, older one read, but don't email anyone about
+-- seed data.
+update public.notifications set created_at = now() - interval '1 day', read_at = now() - interval '1 day'
+where item_id = '92000000-0000-0000-0000-000000000010';
+delete from public.email_deliveries;

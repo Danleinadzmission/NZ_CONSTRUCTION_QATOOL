@@ -2,6 +2,7 @@ import Link from "next/link";
 import { HoldPointBadge, ProgressBar, StatusPill } from "@/components/qa/badges";
 import { getAssigneeOptions, getProjectItems } from "@/lib/qa/data";
 import { filterItems, many } from "@/lib/qa/filters";
+import { isOverdue } from "@/lib/time/nz";
 import { getSheetFormOptions } from "@/lib/qa/options";
 import { rollUp } from "@/lib/qa/progress";
 import { QA_STATUSES, QA_STATUS_LABELS, failSummary } from "@/lib/qa/status";
@@ -17,13 +18,17 @@ export default async function AllItemsPage({ params, searchParams }: PageProps<"
   const people = many(query.person);
   const tradeId = typeof query.trade === "string" && query.trade ? query.trade : null;
   const level = typeof query.level === "string" && query.level ? query.level : null;
+  const overdueOnly = query.overdue === "1";
+  const now = new Date();
 
   const [items, options, assignees] = await Promise.all([
     getProjectItems(projectId),
     getSheetFormOptions(projectId),
     getAssigneeOptions(projectId),
   ]);
-  const shown = filterItems(items, { statuses, tradeId, level, people }).sort(
+  const shown = filterItems(items, { statuses, tradeId, level, people })
+    .filter((item) => !overdueOnly || isOverdue(item, now))
+    .sort(
     (a, b) => a.sheet_name.localeCompare(b.sheet_name) || a.position - b.position,
   );
   const levels = [...new Set(items.map((i) => i.level_zone).filter((l): l is string => Boolean(l)))].sort();
@@ -31,7 +36,7 @@ export default async function AllItemsPage({ params, searchParams }: PageProps<"
     assignees.find(
       (a) => a.value === (item.assigned_user_id ? `user:${item.assigned_user_id}` : `trade:${item.assigned_trade_id}`),
     )?.label;
-  const filtered = statuses.length > 0 || people.length > 0 || tradeId || level;
+  const filtered = statuses.length > 0 || people.length > 0 || tradeId || level || overdueOnly;
 
   return (
     <div className="space-y-4">
@@ -41,6 +46,10 @@ export default async function AllItemsPage({ params, searchParams }: PageProps<"
         <fieldset>
           <legend className="mb-1 text-sm font-medium text-slate-700">Status</legend>
           <div className="flex flex-wrap gap-2">
+            <label className="flex items-center gap-2 rounded-full border border-red-300 px-3 py-1.5 text-sm text-red-900">
+              <input type="checkbox" name="overdue" value="1" defaultChecked={overdueOnly} className="h-4 w-4 accent-red-700" />
+              Overdue only
+            </label>
             {QA_STATUSES.map((s) => (
               <label key={s} className="flex items-center gap-2 rounded-full border border-slate-300 px-3 py-1.5 text-sm">
                 <input type="checkbox" name="status" value={s} defaultChecked={statuses.includes(s)} className="h-4 w-4 accent-teal-700" />
@@ -108,6 +117,7 @@ export default async function AllItemsPage({ params, searchParams }: PageProps<"
                     <p className="text-sm text-slate-600">
                       {[item.sheet_name, item.level_zone].filter(Boolean).join(" · ")}
                       {fails && <span className="ml-2 text-xs text-slate-500">{fails}</span>}
+                      {isOverdue(item, now) && <span className="ml-2 text-xs font-medium text-red-800">Overdue</span>}
                     </p>
                   </div>
                   <span className="text-sm text-slate-600">{assigneeLabel(item) ?? "Not assigned"}</span>

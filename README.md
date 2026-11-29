@@ -2,7 +2,7 @@
 
 Mobile-first quality assurance and H&S app for NZ commercial construction. Build QA sheets (or generate them from specs with AI), tick, photo and assign items on site, track defects by trade, and export council-ready CCC evidence packs.
 
-> Status: stages 1–4 built: accounts, company workspaces, projects and roles, invites, people and roles, the trade directory, project trade lists, the template library, QA sheets and stamped photos.
+> Status: stages 1–5 built: accounts, company workspaces, projects and roles, invites, people and roles, the trade directory, project trade lists, the template library, QA sheets, stamped photos, and reminders and notifications (email and in the app).
 
 ## What it does
 
@@ -44,9 +44,36 @@ npm test                     # unit and RLS tests (needs the database running)
 npm run test:e2e             # Playwright end-to-end tests (first time: sudo npx playwright install-deps chromium)
 ```
 
-Log in with a seed user (password `password123`), such as `admin@kauri.test`, or sign up to create a new company. All emails (invites, password resets, "added to project") show up in Mailpit at http://127.0.0.1:54424.
+Log in with a seed user (password `password123`), such as `admin@kauri.test`, or sign up to create a new company. All emails (invites, password resets, "added to project", reminders and notifications) show up in Mailpit at http://127.0.0.1:54424.
+
+Reminders are sent by a scheduled job. Locally nothing runs it on a timer: run `npm run reminders:run` (with the dev server running) to send any reminders that are due, the 7am daily summaries, and any queued emails.
 
 More commands are listed in [`CLAUDE.md`](CLAUDE.md#common-commands).
+
+### Reminders in production (pg_cron, set up once when deploying)
+
+The job is the route `POST /api/cron/run`, protected by `CRON_SECRET`. Supabase calls it every 5 minutes with pg_cron and pg_net, which works on any Vercel plan (Vercel's own cron is once a day on the free plan). We set it up when the app is first deployed:
+
+1. In Vercel, add the environment variable `CRON_SECRET` (a long random string, e.g. from `openssl rand -hex 24`).
+2. In the Supabase dashboard, go to **Database → Extensions** and turn on **pg_cron** and **pg_net**.
+3. In the **SQL editor**, run this with the real app address and secret:
+   ```sql
+   select cron.schedule(
+     'site-qa-reminders',
+     '*/5 * * * *',
+     $$
+     select net.http_post(
+       url := 'https://<your-app>.vercel.app/api/cron/run',
+       headers := jsonb_build_object('Authorization', 'Bearer <CRON_SECRET>', 'Content-Type', 'application/json'),
+       body := '{}'::jsonb,
+       timeout_milliseconds := 30000
+     );
+     $$
+   );
+   ```
+4. Check it's running: `select * from cron.job_run_details order by start_time desc limit 5;`
+
+Running the job twice, or two runs overlapping, never sends anything twice (see the stage 5 migration).
 
 ### Testing on your phone
 

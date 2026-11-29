@@ -1,5 +1,27 @@
 # Changelog
 
+## Stage 5 – Reminders and notifications (29 Nov 2026)
+
+**Added**
+- Item reminders that send. On an open item: Tomorrow 7am, In 2 days, Next Monday 7am or a custom NZ date and time; send to me, the assignee or both; by email (text message shown as coming soon). Shown on the item ("Tue 1 Dec, 7:00am · to you and the assignee · by email") with Change and Cancel.
+- The scheduled job, `POST /api/cron/run` (protected by `CRON_SECRET`). In production Supabase pg_cron calls it every 5 minutes (setup in the README); locally run `npm run reminders:run`. A reminder is never sent twice, even if runs overlap. If the item has passed or is N/A by then, it isn't sent and the history says so. Email-only trades get reminders at their contact and extra recipients.
+- History lines: "Reminder sent to Sina Site by email, 5 Dec 8:00am", "Reminder not sent: item already passed", and reminder set, changed and cancelled.
+- Automatic notifications: assigned to you or your trade (in app and email), an item for your trade marked Fail (its people with app access), and comments on your item (in app). Nobody is told about their own actions or items they can't see.
+- Emails with the company name, a clear subject, the item's details and an Open item button that opens the sheet with the item open. Email sending is one module with swappable providers (Mailpit locally, Resend in production with an idempotency key).
+- Bell with unread count (sidebar on laptop, top bar on phone) and a Notifications page: newest first, unread highlighted, Mark all read, each one opens its item.
+- Overdue (reminder passed, still Fail or In progress) and Due today: groups at the top of My tasks, an Overdue card on the project overview, and an "Overdue only" filter on All items.
+- My profile (was Account): email and in-app switches for each notification type, and an optional 7am daily summary email of overdue and due-today items (off by default, skipped when there's nothing to report).
+- Database: `qa_reminders`, `notifications`, `notification_preferences`, `email_deliveries` (outbox) and `daily_summaries`, with RLS. The item's old saved-only reminder fields are replaced (future ones moved across at 7am).
+- Seed: an overdue and a due-today item for Sina Site, a sent reminder in the history, and a few notifications.
+- Tests: 166 Vitest tests (54 new) covering NZ time and daylight saving, quick picks, email wording, no duplicate sends, skipped reminders, email-only trades, preferences, the daily summary, and no notifications about items someone can't see. Two Playwright tests on laptop and phone: reminder → job → Mailpit email link and notification; assigning notifies by email and in the app.
+
+**Fixed**
+- A photo test that sometimes failed because two history rows came back in either order.
+
+**Notes**
+- New env var: `CRON_SECRET` (see `.env.example`). Production setup of pg_cron is in the README, for when we deploy.
+- Real-phone testing is on hold until the app is on Vercel (see the README to-do).
+
 ## Stage 4 – Photos (29 Nov 2026)
 
 **Added**

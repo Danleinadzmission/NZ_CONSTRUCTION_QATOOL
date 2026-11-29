@@ -6,9 +6,10 @@ import { AddPhotoButton } from "@/components/photos/AddPhotoButton";
 import { usePhotoQueue } from "@/components/photos/PhotoQueue";
 import { photoUrl } from "@/lib/photos/paths";
 import { formatNzDate, formatNzDateTime } from "@/lib/format";
+import { formatReminderTime, formatShortDateTime, isOverdue, nzDate, nzToUtc, quickPicks } from "@/lib/time/nz";
 import { QA_STATUS_LABELS, type QaRole, canAssign, canChangeStatus, canComment, canEditItems } from "@/lib/qa/status";
-import type { FormState, QaItem, QaStatus, ReminderChannel, SheetPhoto } from "@/lib/types";
-import { type Activity, addComment, assignItem, loadItemActivity, setReminder } from "../actions";
+import type { FormState, ItemReminder, QaItem, QaStatus, ReminderSendTo, SheetPhoto } from "@/lib/types";
+import { type Activity, addComment, assignItem, cancelReminder, loadItemActivity, setReminder } from "../actions";
 import { setItemTrade } from "../photo-actions";
 import { ItemEditControls } from "./EditControls";
 import { ItemPhotos } from "./ItemPhotos";
@@ -29,6 +30,7 @@ export function ItemDetail({
   onStatus,
   onDismissPrompt,
   photos,
+  reminder,
   trades,
   tradeUsage,
   myId,
@@ -45,6 +47,7 @@ export function ItemDetail({
   onStatus: (status: QaStatus) => void;
   onDismissPrompt: () => void;
   photos: SheetPhoto[];
+  reminder: ItemReminder | null;
   trades: { value: string; label: string }[];
   tradeUsage: Record<string, number>;
   myId: string;
@@ -72,7 +75,7 @@ export function ItemDetail({
     return () => {
       current = false;
     };
-  }, [item.id, item.status, item.assigned_user_id, item.assigned_trade_id, item.trade_id, item.reminder_date, item.comment_count, photos.length]);
+  }, [item.id, item.status, item.assigned_user_id, item.assigned_trade_id, item.trade_id, item.reminder_due_at, reminder?.id, item.comment_count, photos.length]);
 
   useEffect(() => {
     if (failPrompt) commentBox.current?.focus();
@@ -164,11 +167,16 @@ export function ItemDetail({
         </label>
 
         <ReminderField
-          key={`${item.reminder_date}-${item.reminder_channel}`}
-          date={item.reminder_date}
-          channel={item.reminder_channel}
-          disabled={!canAssign(role) || pending}
-          onSave={(date, channel) => run(() => setReminder(projectId, item.id, date, channel))}
+          key={reminder?.id ?? "none"}
+          item={item}
+          reminder={reminder}
+          myId={myId}
+          canEdit={canAssign(role)}
+          pending={pending}
+          onSave={(dueAt, sendTo) =>
+            run(() => setReminder(projectId, item.id, dueAt, sendTo, "email"), () => router.refresh())
+          }
+          onCancel={() => run(() => cancelReminder(projectId, item.id), () => router.refresh())}
         />
       </div>
 
@@ -259,58 +267,214 @@ export function ItemDetail({
   );
 }
 
+const SEND_TO_OPTIONS: { value: ReminderSendTo; label: string }[] = [
+  { value: "me", label: "Me" },
+  { value: "assignee", label: "Assignee" },
+  { value: "both", label: "Both" },
+];
+
+// "to you and the assignee"
+function sendToText(sendTo: ReminderSendTo, mine: boolean) {
+  const me = mine ? "you" : "the person who set it";
+  if (sendTo === "me") return `to ${me}`;
+  if (sendTo === "assignee") return "to the assignee";
+  return `to ${me} and the assignee`;
+}
+
+// Reminder on an item: quick picks or a custom NZ date and time, who gets it,
+// and the channel. Sent by the scheduled job (see src/lib/jobs/run.ts).
 function ReminderField({
-  date,
-  channel,
-  disabled,
+  item,
+  reminder,
+  myId,
+  canEdit,
+  pending,
   onSave,
+  onCancel,
 }: {
-  date: string | null;
-  channel: ReminderChannel | null;
-  disabled: boolean;
-  onSave: (date: string, channel: ReminderChannel) => void;
+  item: QaItem;
+  reminder: ItemReminder | null;
+  myId: string;
+  canEdit: boolean;
+  pending: boolean;
+  onSave: (dueAt: string, sendTo: ReminderSendTo) => void;
+  onCancel: () => void;
 }) {
-  const [value, setValue] = useState(date ?? "");
-  const [via, setVia] = useState<ReminderChannel>(channel ?? "email");
-  const changed = value !== (date ?? "") || (value !== "" && via !== (channel ?? "email"));
+  const [now] = useState(() => new Date());
+  const picks = quickPicks(now);
+  const hasAssignee = Boolean(item.assigned_user_id || item.assigned_trade_id);
+  const [editing, setEditing] = useState(false);
+  const [choice, setChoice] = useState<number | "custom" | null>(null);
+  const [customDate, setCustomDate] = useState(() => nzDate(picks[0].at));
+  const [customTime, setCustomTime] = useState("07:00");
+  const [sendTo, setSendTo] = useState<ReminderSendTo>(hasAssignee ? "both" : "me");
+
+  const custom = choice === "custom" && customDate && customTime ? nzToUtc(customDate, customTime) : null;
+  const dueAt = typeof choice === "number" ? picks[choice].at : custom?.at ?? null;
+  const inPast = dueAt !== null && dueAt <= new Date();
+  const overdue = isOverdue(item, now);
+  const needsAssignee = sendTo !== "me" && !hasAssignee;
+
+  if (reminder && !editing) {
+    return (
+      <div className="sm:col-span-2">
+        <span className="mb-1 block text-sm font-medium text-slate-700">Reminder</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-950 ring-1 ring-amber-200">
+          <span className="min-w-0 flex-1">
+            ⏰ {formatReminderTime(reminder.due_at, now)} · {sendToText(reminder.send_to, reminder.created_by === myId)} · by email
+          </span>
+          {canEdit && (
+            <span className="flex gap-3">
+              <button type="button" disabled={pending} onClick={() => setEditing(true)} className="font-medium underline">
+                Change
+              </button>
+              <button type="button" disabled={pending} onClick={onCancel} className="font-medium underline">
+                Cancel reminder
+              </button>
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (!canEdit) {
+    return (
+      <div className="sm:col-span-2">
+        <span className="mb-1 block text-sm font-medium text-slate-700">Reminder</span>
+        <p className="text-sm text-slate-600">
+          {overdue && item.reminder_due_at ? `Overdue since ${formatReminderTime(item.reminder_due_at, now)}.` : "No reminder set."}
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div>
-      <span className="mb-1 block text-sm font-medium text-slate-700">Reminder</span>
-      <div className="flex gap-2">
-        <input
-          type="date"
-          value={value}
-          disabled={disabled}
-          onChange={(e) => setValue(e.target.value)}
-          aria-label="Reminder date"
-          className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base disabled:bg-slate-50"
-        />
-        <select
-          value={via}
-          disabled={disabled}
-          onChange={(e) => setVia(e.target.value as ReminderChannel)}
-          aria-label="Reminder by"
-          className="rounded-lg border border-slate-300 bg-white px-2 py-2.5 text-base disabled:bg-slate-50"
-        >
-          <option value="email">Email</option>
-          <option value="text">Text</option>
-        </select>
-        {changed && (
+    <fieldset className="space-y-3 sm:col-span-2">
+      <legend className="mb-1 block text-sm font-medium text-slate-700">Reminder</legend>
+      {overdue && item.reminder_due_at && !reminder && (
+        <p className="text-sm font-medium text-red-800">Overdue since {formatReminderTime(item.reminder_due_at, now)}.</p>
+      )}
+      <div className="flex flex-wrap gap-2" role="group" aria-label="When">
+        {picks.map((pick, index) => (
           <button
+            key={pick.label}
             type="button"
-            disabled={disabled}
-            onClick={() => onSave(value, via)}
-            className="rounded-lg border border-teal-700 px-3 text-sm font-medium text-teal-800"
+            aria-pressed={choice === index}
+            onClick={() => setChoice(index)}
+            className={`rounded-full border px-3 py-1.5 text-sm ${
+              choice === index ? "border-sky-700 bg-sky-700 text-white" : "border-slate-300 bg-white"
+            }`}
           >
-            Save
+            {pick.label}
+          </button>
+        ))}
+        <button
+          type="button"
+          aria-pressed={choice === "custom"}
+          onClick={() => setChoice("custom")}
+          className={`rounded-full border px-3 py-1.5 text-sm ${
+            choice === "custom" ? "border-sky-700 bg-sky-700 text-white" : "border-slate-300 bg-white"
+          }`}
+        >
+          Custom
+        </button>
+      </div>
+
+      {choice === "custom" && (
+        <div className="flex gap-2">
+          <input
+            type="date"
+            value={customDate}
+            onChange={(e) => setCustomDate(e.target.value)}
+            aria-label="Reminder date"
+            className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base"
+          />
+          <input
+            type="time"
+            value={customTime}
+            onChange={(e) => setCustomTime(e.target.value)}
+            aria-label="Reminder time"
+            className="w-32 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base"
+          />
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 text-sm" role="radiogroup" aria-label="Send to">
+        <span className="text-slate-600">Send to:</span>
+        {SEND_TO_OPTIONS.map((option) => {
+          const unavailable = option.value !== "me" && !hasAssignee;
+          return (
+            <label
+              key={option.value}
+              className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 ${
+                sendTo === option.value ? "border-teal-700 bg-teal-50" : "border-slate-300 bg-white"
+              } ${unavailable ? "opacity-40" : ""}`}
+            >
+              <input
+                type="radio"
+                name={`send-to-${item.id}`}
+                value={option.value}
+                checked={sendTo === option.value}
+                disabled={unavailable}
+                onChange={() => setSendTo(option.value)}
+              />
+              {option.label}
+            </label>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 text-sm" role="radiogroup" aria-label="Channel">
+        <span className="text-slate-600">By:</span>
+        <label className="flex items-center gap-1.5 rounded-full border border-teal-700 bg-teal-50 px-3 py-1.5">
+          <input type="radio" name={`channel-${item.id}`} value="email" checked readOnly />
+          Email
+        </label>
+        <label className="flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-slate-400">
+          <input type="radio" name={`channel-${item.id}`} value="text" disabled />
+          Text message <span className="text-xs">(coming soon)</span>
+        </label>
+      </div>
+
+      {dueAt && (
+        <p className={`text-sm ${inPast ? "text-red-800" : "text-slate-600"}`}>
+          {inPast
+            ? "That time has passed. Choose a time in the future."
+            : `Sends ${formatReminderTime(dueAt, now)} ${sendToText(sendTo, true)}.`}
+          {custom?.adjusted && " That time doesn't exist on the day daylight saving starts, so it's an hour later."}
+        </p>
+      )}
+      {needsAssignee && <p className="text-sm text-slate-600">Assign someone first to send it to the assignee.</p>}
+
+      <div className="flex gap-2">
+        <button
+          type="button"
+          disabled={pending || !dueAt || inPast || needsAssignee}
+          onClick={() => dueAt && onSave(dueAt.toISOString(), sendTo)}
+          className="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+        >
+          Set reminder
+        </button>
+        {reminder && (
+          <button type="button" onClick={() => setEditing(false)} className="rounded-lg px-3 py-2.5 text-sm underline">
+            Keep current reminder
           </button>
         )}
       </div>
-      <span className="mt-1 block text-xs text-slate-500">
-        {date ? `Set for ${formatNzDate(date)} by ${channel === "text" ? "text" : "email"}. ` : ""}Sending reminders is coming soon.
-      </span>
-    </div>
+    </fieldset>
   );
+}
+
+// Reminder history values: "2026-12-04T18:00:00Z|both|email" (stage 5) or "2026-12-04 email" (stage 3).
+function reminderText(value: string): string {
+  if (value.includes("|")) {
+    const [at, sendTo, channel] = value.split("|");
+    const who = sendTo === "me" ? "the person who set it" : sendTo === "assignee" ? "the assignee" : "both";
+    return `${formatReminderTime(at)} (to ${who}, by ${channel === "text" ? "text" : "email"})`;
+  }
+  const [date, channel] = value.split(" ");
+  return `${formatNzDate(date)} by ${channel === "text" ? "text" : "email"}`;
 }
 
 function describe(entry: Activity): string {
@@ -320,10 +484,15 @@ function describe(entry: Activity): string {
       return `changed the status from ${status(entry.oldValue)} to ${status(entry.newValue)}`;
     case "assigned":
       return entry.newValue ? `assigned it to ${entry.newValue}` : `removed the assignee (${entry.oldValue ?? "no one"})`;
-    case "reminder": {
-      if (!entry.newValue) return "cleared the reminder";
-      const [date, channel] = entry.newValue.split(" ");
-      return `set a reminder for ${formatNzDate(date)} by ${channel === "text" ? "text" : "email"}`;
+    case "reminder":
+      if (entry.newValue && entry.oldValue) return `changed the reminder to ${reminderText(entry.newValue)}`;
+      if (entry.newValue) return `set a reminder for ${reminderText(entry.newValue)}`;
+      return entry.oldValue ? `cancelled the reminder for ${reminderText(entry.oldValue)}` : "cleared the reminder";
+    case "reminder_sent":
+      return `Reminder sent to ${entry.newValue} by ${entry.oldValue === "text" ? "text" : "email"}, ${formatShortDateTime(entry.at)}`;
+    case "reminder_skipped": {
+      const reason = entry.newValue ?? "";
+      return `Reminder not sent: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`;
     }
     case "created":
       return "added this item";
@@ -372,9 +541,13 @@ function ActivityLine({ entry, photos }: { entry: Activity; photos: SheetPhoto[]
         // eslint-disable-next-line @next/next/no-img-element -- private photos come from our own API
         <img src={photoUrl(photo.id, "thumb")} alt="" className="h-8 w-8 shrink-0 rounded object-cover" />
       )}
-      <span>
-        {entry.who} {describe(entry)} · <span className="text-xs">{formatNzDateTime(entry.at)}</span>
-      </span>
+      {entry.kind === "reminder_sent" || entry.kind === "reminder_skipped" ? (
+        <span>⏰ {describe(entry)}</span>
+      ) : (
+        <span>
+          {entry.who} {describe(entry)} · <span className="text-xs">{formatNzDateTime(entry.at)}</span>
+        </span>
+      )}
     </li>
   );
 }

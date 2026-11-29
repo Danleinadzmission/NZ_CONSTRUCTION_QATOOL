@@ -1,5 +1,5 @@
-import { COMPANY_ROLE_LABELS, PROJECT_ROLE_LABELS, formatNzDate } from "./format";
-import type { CompanyRole, ProjectRole } from "./types";
+import { COMPANY_ROLE_LABELS, PROJECT_ROLE_LABELS, formatNzDate } from "../format";
+import type { CompanyRole, ProjectRole } from "../types";
 
 // Email wording lives here so it's easy to read and test. No secrets in here.
 
@@ -62,13 +62,20 @@ export function addedToProjectEmail(details: AddedEmailDetails) {
   };
 }
 
-function layout(body: string) {
+// The frame every email uses. companyName shows at the top when the email is
+// about a company's project, with "Site QA" underneath.
+export function layout(body: string, options: { companyName?: string | null; footer?: string } = {}) {
+  const heading = options.companyName
+    ? `<p style="margin:0 0 4px;font-size:20px;font-weight:bold;color:#115e59">${escapeHtml(options.companyName)}</p>
+<p style="margin:0 0 16px;color:#64748b;font-size:12px">via Site QA</p>`
+    : `<p style="font-size:20px;font-weight:bold;color:#115e59">Site QA</p>`;
+  const footer = options.footer ?? "If you weren't expecting this email, you can ignore it.";
   return `<div style="font-family:Arial,sans-serif;font-size:15px;color:#0f172a;max-width:520px">
-<p style="font-size:20px;font-weight:bold;color:#115e59">Site QA</p>${body}
-<p style="color:#64748b;font-size:12px">If you weren't expecting this email, you can ignore it.</p></div>`;
+${heading}${body}
+<p style="color:#64748b;font-size:12px">${escapeHtml(footer)}</p></div>`;
 }
 
-function button(href: string, label: string) {
+export function button(href: string, label: string) {
   return `<p><a href="${escapeHtml(href)}" style="display:inline-block;background:#0f766e;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:bold">${escapeHtml(label)}</a></p>`;
 }
 

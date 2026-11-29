@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { sendQueuedEmails } from "@/lib/jobs/run";
 import { one } from "@/lib/rows";
 import { createClient } from "@/lib/supabase/server";
-import type { FormState, QaStatus, ReminderChannel } from "@/lib/types";
+import type { FormState, QaStatus, ReminderChannel, ReminderSendTo } from "@/lib/types";
 
 const STATUSES: QaStatus[] = ["not_started", "in_progress", "pass", "fail", "na"];
 
@@ -12,6 +14,18 @@ const STATUSES: QaStatus[] = ["not_started", "in_progress", "pass", "fail", "na"
 function refresh(projectId: string) {
   revalidatePath(`/projects/${projectId}`, "layout");
   revalidatePath("/tasks");
+}
+
+// Assigning or failing an item queues notification emails (database triggers).
+// Send them once the response has gone, rather than waiting for the 5-minute job.
+function sendEmailsSoon() {
+  after(async () => {
+    try {
+      await sendQueuedEmails();
+    } catch (err) {
+      console.warn("Queued emails will go with the next scheduled run:", err);
+    }
+  });
 }
 
 // Our own database rules (P0001) come with a plain message already.
@@ -33,6 +47,7 @@ async function updateItem(projectId: string, itemId: string, changes: Record<str
   if (error) return failure(error, fallback);
   if (!data?.length) return { error: fallback };
   refresh(projectId);
+  sendEmailsSoon();
   return { message: "Saved." };
 }
 
@@ -78,20 +93,37 @@ export async function assignItem(projectId: string, itemId: string, value: strin
   );
 }
 
-// Saved only. Sending reminders comes in stage 5.
+const SEND_TO: ReminderSendTo[] = ["me", "assignee", "both"];
+
+// dueAt is a moment (ISO string), already worked out from NZ time in the browser.
 export async function setReminder(
   projectId: string,
   itemId: string,
-  date: string,
+  dueAt: string,
+  sendTo: ReminderSendTo,
   channel: ReminderChannel,
 ): Promise<FormState> {
-  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Choose a date." };
-  return updateItem(
-    projectId,
-    itemId,
-    { reminder_date: date || null, reminder_channel: date ? channel : null },
-    "Only managers and site staff can set reminders.",
-  );
+  const due = new Date(dueAt);
+  if (Number.isNaN(due.getTime())) return { error: "Choose a date and time." };
+  if (!SEND_TO.includes(sendTo)) return { error: "Choose who gets the reminder." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_item_reminder", {
+    target_item_id: itemId,
+    reminder_due_at: due.toISOString(),
+    reminder_send_to: sendTo,
+    reminder_channel: channel,
+  });
+  if (error) return failure(error, "Only managers and site staff can set reminders.");
+  refresh(projectId);
+  return { message: "Reminder set." };
+}
+
+export async function cancelReminder(projectId: string, itemId: string): Promise<FormState> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancel_item_reminder", { target_item_id: itemId });
+  if (error) return failure(error, "Only managers and site staff can cancel reminders.");
+  refresh(projectId);
+  return { message: "Reminder cancelled." };
 }
 
 // Returns the new comment's id so photos can be attached to it.

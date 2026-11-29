@@ -18,7 +18,7 @@ async function resetItem() {
   await service.from("qa_events").delete().eq("item_id", ITEM);
   await service
     .from("qa_items")
-    .update({ status: "not_started", assigned_user_id: null, assigned_trade_id: null, reminder_date: null, reminder_channel: null })
+    .update({ status: "not_started", assigned_user_id: null, assigned_trade_id: null })
     .eq("id", ITEM);
   await service.from("qa_events").delete().eq("item_id", ITEM);
   await service.from("qa_items").update({ first_failed_at: null, last_failed_at: null, status_changed_at: null }).eq("id", ITEM);
