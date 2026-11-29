@@ -9,6 +9,7 @@ export default async function CompanyPage() {
   const isAdmin = memberships.some((m) => m.role === "admin");
   const links = [
     ...(isAdmin ? [{ href: "/people", title: "People and roles", text: "Invite people, change roles and authoring rights" }] : []),
+    { href: "/templates", title: "Template library", text: "QA templates used to build sheets on every project" },
     { href: "/trades", title: "Trade directory", text: "Subcontractors your company works with" },
   ];
 
