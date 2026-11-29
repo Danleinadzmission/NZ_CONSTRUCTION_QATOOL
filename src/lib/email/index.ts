@@ -5,11 +5,20 @@ import { sendWithResend } from "./providers/resend";
 // The app's one way to send email. Everything that emails goes through sendEmail,
 // so swapping provider means changing this file and adding one in providers/.
 
+export type EmailAttachment = {
+  filename: string;
+  content: Buffer;
+  contentType: string;
+  // Set for images shown in the email body (<img src="cid:...">).
+  contentId?: string;
+};
+
 export type Email = {
   to: string;
   subject: string;
   html: string;
   text: string;
+  attachments?: EmailAttachment[];
   // Sending again with the same key won't send a second copy (Resend keeps it 24 hours).
   idempotencyKey?: string;
 };

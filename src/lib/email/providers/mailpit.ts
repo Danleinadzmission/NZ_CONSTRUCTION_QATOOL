@@ -17,6 +17,12 @@ export const sendWithMailpit: EmailProvider = async (email, from) => {
       Subject: email.subject,
       HTML: email.html,
       Text: email.text,
+      Attachments: (email.attachments ?? []).map((a) => ({
+        Content: a.content.toString("base64"),
+        Filename: a.filename,
+        ContentType: a.contentType,
+        ...(a.contentId ? { ContentID: a.contentId } : {}),
+      })),
     }),
   });
   if (!res.ok) throw new Error(`Email failed to send (Mailpit ${res.status}).`);

@@ -5,9 +5,17 @@
 import { QA_STATUS_LABELS } from "../qa/status";
 import { formatReminderTime, nzToUtc } from "../time/nz";
 import type { QaStatus } from "../types";
+import { type DefectListPayload, defectListEmail } from "./defects";
 import { button, escapeHtml, layout } from "./templates";
 
-export type NotificationKind = "assigned" | "trade_fail" | "comment" | "reminder" | "daily_summary";
+export type NotificationKind =
+  | "assigned"
+  | "trade_fail"
+  | "comment"
+  | "reminder"
+  | "daily_summary"
+  | "defect_list"
+  | "defect_overdue";
 
 export type ItemPayload = {
   item_id: string;
@@ -174,9 +182,14 @@ export function dailySummaryEmail(p: SummaryPayload, siteUrl: string): RenderedE
   return { subject: `Your QA for ${dayLabel}: ${counts}`, html, text: `${text}\n` };
 }
 
-// Turns a queued delivery into its email.
-export function renderDelivery(kind: NotificationKind, payload: unknown, siteUrl: string): RenderedEmail {
+// Turns a queued delivery into its email. thumbs: defect ids whose thumbnail is
+// attached (defect lists only).
+export function renderDelivery(kind: NotificationKind, payload: unknown, siteUrl: string, thumbs?: Set<string>): RenderedEmail {
   switch (kind) {
+    case "defect_list":
+      return defectListEmail(payload as DefectListPayload, siteUrl, false, thumbs);
+    case "defect_overdue":
+      return defectListEmail(payload as DefectListPayload, siteUrl, true, thumbs);
     case "reminder":
       return reminderEmail(payload as ItemPayload, siteUrl);
     case "assigned":

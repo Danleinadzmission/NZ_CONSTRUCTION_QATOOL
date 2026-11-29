@@ -29,6 +29,6 @@ if (!res.ok) {
   process.exit(1);
 }
 console.log(
-  `Reminders processed: ${body.reminders} · daily summaries queued: ${body.summaries} · emails sent: ${body.emails.sent}` +
+  `Reminders processed: ${body.reminders} · daily summaries queued: ${body.summaries} · overdue defect reminders: ${body.defectReminders} · emails sent: ${body.emails.sent}` +
     (body.emails.failed ? ` · failed: ${body.emails.failed}` : ""),
 );
