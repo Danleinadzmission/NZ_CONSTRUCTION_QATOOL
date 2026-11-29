@@ -41,9 +41,9 @@ test("fail an item, comment, assign it, and it shows in the assignee's My tasks"
 
   // 2. Mark the item Fail: it opens and asks for a comment and an assignee.
   const item = page.locator(`#item-${ITEM}`);
-  await item.getByRole("group", { name: /Status for/ }).getByRole("button", { name: "Fail" }).click();
+  await item.getByRole("group", { name: /Status for/ }).getByRole("button", { name: "Fail", exact: true }).click();
   await expect(item.getByText("Marked as Fail.")).toBeVisible();
-  await expect(item.getByRole("button", { name: "Fail" })).toHaveAttribute("aria-pressed", "true");
+  await expect(item.getByRole("button", { name: "Fail", exact: true })).toHaveAttribute("aria-pressed", "true");
 
   // 3. Add a comment and assign it to Sina Site.
   await item.getByLabel("Add a comment").fill(COMMENT);
@@ -62,6 +62,6 @@ test("fail an item, comment, assign it, and it shows in the assignee's My tasks"
   await expect(sina).toHaveURL(new RegExp(`\\?item=${ITEM}`));
   const opened = sina.locator(`#item-${ITEM}`);
   await expect(opened.getByText(COMMENT)).toBeVisible();
-  await expect(opened.getByRole("button", { name: "Fail" })).toHaveAttribute("aria-pressed", "true");
+  await expect(opened.getByRole("button", { name: "Fail", exact: true })).toHaveAttribute("aria-pressed", "true");
   await context.close();
 });
