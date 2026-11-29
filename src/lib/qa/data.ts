@@ -84,7 +84,9 @@ export async function getSheet(sheetId: string) {
   const [{ data: sheet }, { data: sections }, { data: items }, { data: photos }, { data: reminders }] = await Promise.all([
     supabase
       .from("qa_sheets")
-      .select("id, project_id, name, level_zone, project_trade_id, assigned_to, template_id, templates(name)")
+      .select(
+        "id, project_id, name, level_zone, project_trade_id, assigned_to, template_id, created_by, archived_at, templates(name), archiver:profiles!qa_sheets_archived_by_fkey(full_name, email)",
+      )
       .eq("id", sheetId)
       .maybeSingle(),
     supabase.from("qa_sections").select("id, title, position").eq("sheet_id", sheetId).is("removed_at", null).order("position"),
@@ -114,7 +116,11 @@ export async function getSheet(sheetId: string) {
     comment_count: one(qa_comments as { count: number }[] | null)?.count ?? 0,
   }));
   return {
-    sheet: { ...sheet, template_name: one(sheet.templates)?.name ?? null },
+    sheet: {
+      ...sheet,
+      template_name: one(sheet.templates)?.name ?? null,
+      archived_by_name: one(sheet.archiver)?.full_name || one(sheet.archiver)?.email || null,
+    },
     sections: (sections ?? []) as QaSection[],
     items: qaItems,
     photos: (photos ?? []).map((p) => toSheetPhoto(p)),
@@ -127,9 +133,11 @@ export async function getProjectItems(projectId: string) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("qa_items")
-    .select(`${ITEM_COLUMNS}, qa_sheets(name, level_zone, project_trade_id)`)
+    .select(`${ITEM_COLUMNS}, qa_sheets!inner(name, level_zone, project_trade_id)`)
     .eq("project_id", projectId)
     .is("removed_at", null)
+    // Archived sheets are kept out of lists and totals.
+    .is("qa_sheets.archived_at", null)
     .order("position");
   return (data ?? []).map(({ qa_sheets, ...item }) => {
     const sheet = one(qa_sheets);

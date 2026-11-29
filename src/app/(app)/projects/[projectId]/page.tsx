@@ -17,7 +17,13 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
 
   // Every item this person can see on the project (RLS filters it), rolled up.
   const supabase = await createClient();
-  const { data: items } = await supabase.from("qa_items").select("status, reminder_due_at").eq("project_id", projectId).is("removed_at", null);
+  // Archived sheets are left out of the totals.
+  const { data: items } = await supabase
+    .from("qa_items")
+    .select("status, reminder_due_at, qa_sheets!inner(archived_at)")
+    .eq("project_id", projectId)
+    .is("removed_at", null)
+    .is("qa_sheets.archived_at", null);
   const progress = rollUp(items ?? []);
   const now = new Date();
   const overdue = (items ?? []).filter((i) => isOverdue({ status: i.status as QaStatus, reminder_due_at: i.reminder_due_at }, now)).length;

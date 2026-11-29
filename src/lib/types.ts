@@ -32,6 +32,9 @@ export type ProjectSummary = Pick<Project, "id" | "name" | "site_address" | "sta
 export type FormState = {
   error?: string;
   message?: string;
+  // Errors shown under each field, and what was typed (so it isn't lost).
+  fieldErrors?: Record<string, string>;
+  values?: Record<string, string>;
 };
 
 export type AppAccess = "email_only" | "app";

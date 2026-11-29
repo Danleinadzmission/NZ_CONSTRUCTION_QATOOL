@@ -29,9 +29,10 @@ export default async function MyTasksPage() {
 
   const { data } = await supabase
     .from("qa_items")
-    .select(`${ITEM_COLUMNS}, project_id, projects(name), qa_sheets(name, level_zone)`)
+    .select(`${ITEM_COLUMNS}, project_id, projects(name), qa_sheets!inner(name, level_zone)`)
     .or(assignedToMe)
     .is("removed_at", null)
+    .is("qa_sheets.archived_at", null)
     .order("status_changed_at", { ascending: false, nullsFirst: false });
 
   // Defects: a subcontractor's trade's open ones; for site staff, overdue ones they logged.

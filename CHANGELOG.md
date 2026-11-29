@@ -1,5 +1,25 @@
 # Changelog
 
+## QA sheets list tweaks (29 Nov 2026)
+
+**Added**
+- Sheet cards show who created them: "Created by Mike M. · Not assigned · 0 in progress".
+- New filters on the QA sheets list:
+  - **Any person:** project members; matches who the sheet is assigned to.
+  - **My sheets:** sheets assigned to you or created by you. Your last choice is remembered on your profile, so it follows you between phone and laptop.
+  - **Search:** sheet name, level or zone, trade, subcontractor company (e.g. "Kiwi Plumbing") and people's names.
+- Filters apply as soon as anything changes (there's no Filter button), and they live in the address, so a filtered view can be bookmarked or shared.
+- Status filter: **Active** by default (not started, in progress or has a Fail), plus Any status, Complete and Archived.
+- A "⋯" menu on each card and inside each sheet, for the sheet's creator and company admins only:
+  - **Delete sheet** is offered only when nothing has happened on the sheet: no Pass, Fail or N/A, no photos or comments, and no defects made from it. It asks first ("Delete 'Ground floor slab'? This sheet has 14 items. This can't be undone.") and is logged (`qa_sheet_deletions`).
+  - **Archive sheet** keeps everything and its history. An archived sheet is read-only, with a banner. It's left out of the list, All items, My tasks and the overview totals, and its reminders are skipped. **Restore sheet** brings it back. Archiving and restoring are logged in the sheet's history.
+- Creating a sheet now needs a level or zone and a trade, as well as a name. Missing fields show an error under the field, and what you typed is kept.
+- Tests: 232 Vitest tests (22 new) and 3 new Playwright tests on laptop and phone.
+
+**Fixed**
+- On phones, long trade names could make the QA sheets page wider than the screen.
+- A trade directory test that could fail when the defect tests ran at the same time.
+
 ## Stage 6 – Defects (29 Nov 2026)
 
 **Added**

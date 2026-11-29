@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { sendEmailsSoon } from "@/lib/jobs/soon";
 import { one } from "@/lib/rows";
 import { createClient } from "@/lib/supabase/server";
+import { validateNewSheet } from "@/lib/qa/sheet-filters";
 import type { FormState, QaStatus, ReminderChannel, ReminderSendTo } from "@/lib/types";
 
 const STATUSES: QaStatus[] = ["not_started", "in_progress", "pass", "fail", "na"];
@@ -42,21 +43,70 @@ async function updateItem(projectId: string, itemId: string, changes: Record<str
 
 export async function createSheet(projectId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const name = text(formData, "name");
-  if (!name) return { error: "Give the sheet a name." };
+  const levelZone = text(formData, "level_zone");
+  const tradeId = text(formData, "project_trade_id");
   const assigned = text(formData, "assigned_to");
+  const fieldErrors = validateNewSheet({ name, level_zone: levelZone, project_trade_id: tradeId });
+  if (fieldErrors) {
+    return {
+      error: "Fill in the fields marked below.",
+      fieldErrors,
+      values: {
+        template_id: text(formData, "template_id") ?? "",
+        name: name ?? "",
+        level_zone: levelZone ?? "",
+        project_trade_id: tradeId ?? "",
+        assigned_to: assigned ?? "",
+      },
+    };
+  }
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("create_sheet", {
     target_project_id: projectId,
     source_template_id: text(formData, "template_id"),
     sheet_name: name,
-    sheet_level_zone: text(formData, "level_zone") ?? "",
-    sheet_trade_id: text(formData, "project_trade_id"),
+    sheet_level_zone: levelZone,
+    sheet_trade_id: tradeId,
     sheet_assigned_to: assigned,
   });
   if (error) return failure(error, "Only admins and construction managers can create sheets.");
   refresh(projectId);
   redirect(`/projects/${projectId}/sheets/${data}`);
+}
+
+// --- Deleting, archiving and restoring a sheet --------------------------------
+// Only the sheet's creator or a company admin (checked by the database functions).
+
+export async function deleteSheet(projectId: string, sheetId: string): Promise<FormState> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_qa_sheet", { target_sheet_id: sheetId });
+  if (error) return failure(error, "You can't delete this sheet.");
+  refresh(projectId);
+  return { message: "Sheet deleted." };
+}
+
+export async function archiveSheet(projectId: string, sheetId: string): Promise<FormState> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("archive_qa_sheet", { target_sheet_id: sheetId });
+  if (error) return failure(error, "You can't archive this sheet.");
+  refresh(projectId);
+  return { message: "Sheet archived. Find it under Archived." };
+}
+
+export async function restoreSheet(projectId: string, sheetId: string): Promise<FormState> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("restore_qa_sheet", { target_sheet_id: sheetId });
+  if (error) return failure(error, "You can't restore this sheet.");
+  refresh(projectId);
+  return { message: "Sheet restored." };
+}
+
+// Remembers the "My sheets" switch on the person's profile.
+export async function saveMySheetsChoice(on: boolean): Promise<void> {
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (auth.user) await supabase.from("profiles").update({ qa_sheets_mine_only: on }).eq("id", auth.user.id);
 }
 
 // --- Working through items ---------------------------------------------------
