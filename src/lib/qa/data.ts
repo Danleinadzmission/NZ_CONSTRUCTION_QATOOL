@@ -133,16 +133,17 @@ export async function getProjectItems(projectId: string) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("qa_items")
-    .select(`${ITEM_COLUMNS}, qa_sheets!inner(name, level_zone, project_trade_id)`)
+    .select(`${ITEM_COLUMNS}, qa_sheets!inner(name, level_zone, project_trade_id), qa_sections(position)`)
     .eq("project_id", projectId)
     .is("removed_at", null)
     // Archived sheets are kept out of lists and totals.
     .is("qa_sheets.archived_at", null)
     .order("position");
-  return (data ?? []).map(({ qa_sheets, ...item }) => {
+  return (data ?? []).map(({ qa_sheets, qa_sections, ...item }) => {
     const sheet = one(qa_sheets);
     return {
       ...item,
+      section_position: one(qa_sections)?.position ?? 0,
       status: item.status as QaStatus,
       sheet_name: sheet?.name ?? "",
       level_zone: (sheet?.level_zone as string | null) ?? null,

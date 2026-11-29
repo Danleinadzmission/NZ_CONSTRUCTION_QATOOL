@@ -86,7 +86,7 @@ describe("status rules", () => {
   });
 });
 
-describe("All items filters", () => {
+describe("Item filters (trade, level, person)", () => {
   const items = [
     { id: 1, status: "fail" as QaStatus, sheet_trade_id: "reo", assigned_trade_id: null, assigned_user_id: "mike", level_zone: "GF" },
     { id: 2, status: "pass" as QaStatus, sheet_trade_id: "reo", assigned_trade_id: null, assigned_user_id: "sina", level_zone: "GF" },

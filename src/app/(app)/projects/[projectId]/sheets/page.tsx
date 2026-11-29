@@ -5,10 +5,11 @@ import { formatNzDate } from "@/lib/format";
 import { getQaRole } from "@/lib/qa/data";
 import { getSheetFormOptions } from "@/lib/qa/options";
 import { rollUp } from "@/lib/qa/progress";
-import { type SheetFilters as Filters, filterSheets, parseSheetStatus, shortName } from "@/lib/qa/sheet-filters";
+import { SHEET_STATUS_FILTERS, type SheetFilters as Filters, filterSheets, parseSheetStatus, shortName } from "@/lib/qa/sheet-filters";
 import { one } from "@/lib/rows";
 import { createClient } from "@/lib/supabase/server";
-import { SheetFilters } from "./SheetFilters";
+import { FilterBar } from "@/components/FilterBar";
+import { saveMySheetsChoice } from "./actions";
 import { SheetMenu } from "./SheetMenu";
 
 export const metadata = { title: "QA sheets" };
@@ -96,7 +97,18 @@ export default async function SheetsPage({ params, searchParams }: PageProps<"/p
         )}
       </div>
 
-      <SheetFilters filters={filters} trades={options.trades} levels={levels} people={options.people} />
+      <FilterBar
+        values={filters}
+        defaultStatus="active"
+        statusOptions={SHEET_STATUS_FILTERS}
+        trades={options.trades}
+        levels={levels}
+        people={options.people}
+        toggleLabel="My sheets"
+        searchLabel="Search sheets"
+        searchPlaceholder="Search sheet, trade, company, level or person"
+        rememberToggle={saveMySheetsChoice}
+      />
 
       <p className="text-sm text-slate-600" role="status">
         {shown.length} {shown.length === 1 ? "sheet" : "sheets"}

@@ -108,7 +108,7 @@ Who can do what (enforced by RLS, see `supabase/migrations/`):
 - `src/components/actions.tsx`: small buttons, drop-downs and toggles that run a server action and show the result
 - `src/app/(app)/templates/`: template library and builder. `src/app/(app)/tasks/`: My tasks (Overdue and Due today first)
 - `src/app/(app)/notifications/`: Notifications page; `[id]/route.ts` marks one read and opens its item. `src/components/NotificationBell.tsx`: the bell. `src/app/(app)/account/`: My profile and notification settings
-- `src/app/(app)/projects/[projectId]/sheets/`: QA sheets list, new sheet, and the sheet page (`[sheetId]/SheetView.tsx` and friends). `items/`: the All items team QA list
+- `src/app/(app)/projects/[projectId]/sheets/`: QA sheets list, new sheet, and the sheet page (`[sheetId]/SheetView.tsx` and friends). `items/`: Open items (what needs action, grouped by sheet; rules in `src/lib/qa/open-items.ts`). Both it and the QA sheets list use `src/components/FilterBar.tsx`
 - `src/lib/qa/`: progress roll-up, status rules, filters and data loaders for QA
 - `src/app/(app)/projects/[projectId]/defects/`: the Defects page (tiles, By trade, All defects), logging, defect detail and actions. `src/lib/defects/`: rules and data loaders. `src/app/shared/defects/[token]/`: the secure read-only list
 - `e2e/`: Playwright end-to-end tests (`e2e/fixtures/` has test images)

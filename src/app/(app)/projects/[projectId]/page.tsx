@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ProgressBar } from "@/components/qa/badges";
 import { getProject } from "@/lib/data";
 import { formatNzDate } from "@/lib/format";
+import { needsAction } from "@/lib/qa/open-items";
 import { rollUp } from "@/lib/qa/progress";
 import { createClient } from "@/lib/supabase/server";
 import { isOverdue, nzDate } from "@/lib/time/nz";
@@ -20,13 +21,15 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
   // Archived sheets are left out of the totals.
   const { data: items } = await supabase
     .from("qa_items")
-    .select("status, reminder_due_at, qa_sheets!inner(archived_at)")
+    .select("status, reminder_due_at, is_hold_point, qa_sheets!inner(archived_at)")
     .eq("project_id", projectId)
     .is("removed_at", null)
     .is("qa_sheets.archived_at", null);
   const progress = rollUp(items ?? []);
   const now = new Date();
   const overdue = (items ?? []).filter((i) => isOverdue({ status: i.status as QaStatus, reminder_due_at: i.reminder_due_at }, now)).length;
+  // Same rule as the Open items page.
+  const open = (items ?? []).filter((i) => needsAction({ status: i.status as QaStatus, reminder_due_at: i.reminder_due_at, is_hold_point: i.is_hold_point }, now)).length;
   const base = `/projects/${projectId}`;
   const { data: defectRows } = await supabase
     .from("defects")
@@ -56,14 +59,14 @@ export default async function ProjectOverviewPage({ params }: PageProps<"/projec
           <ProgressBar progress={progress} />
         </Link>
         <Link
-          href={`${base}/items?status=fail&status=in_progress`}
+          href={`${base}/items`}
           className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 hover:ring-teal-600"
         >
           <h2 className="font-semibold">Open items</h2>
-          <p className="mt-2 text-3xl font-semibold">{progress.open}</p>
-          <p className="text-sm text-slate-600">Failed or in progress</p>
+          <p className="mt-2 text-3xl font-semibold">{open}</p>
+          <p className="text-sm text-slate-600">Need action: failed, in progress or hold points</p>
         </Link>
-        <Link href={`${base}/items?overdue=1`} className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 hover:ring-teal-600">
+        <Link href={`${base}/items?status=overdue`} className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 hover:ring-teal-600">
           <h2 className="font-semibold">Overdue</h2>
           <p className={`mt-2 text-3xl font-semibold ${overdue > 0 ? "text-red-700" : ""}`}>{overdue}</p>
           <p className="text-sm text-slate-600">Reminder passed, still open</p>
