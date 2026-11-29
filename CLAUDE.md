@@ -46,6 +46,7 @@ Wireframes: https://www.figma.com/design/HjXy4o5H41HoAAN5cOi5Pc (page "Desktop �
 | New migration | `npm run db:new -- <name>` (creates `supabase/migrations/<timestamp>_<name>.sql`) |
 | Dev server (http://localhost:3000) | `npm run dev` |
 | Dev server for phones on the Wi-Fi (HTTPS, needed for GPS) | `npm run dev:lan`, then open `https://<PC's Wi-Fi IP>:3000` on the phone |
+| Send due reminders, daily summaries and queued emails now (needs the dev server) | `npm run reminders:run` |
 | Tests (needs the local database running) | `npm test` (or `npm run test:watch`) |
 | End-to-end tests (Playwright; uses the dev server if running, otherwise starts it) | `npm run test:e2e` (add `-- --project=phone` or `--project=laptop` to run one) |
 | Lint | `npm run lint` |
@@ -54,7 +55,7 @@ Wireframes: https://www.figma.com/design/HjXy4o5H41HoAAN5cOi5Pc (page "Desktop �
 
 Local services: Supabase API http://127.0.0.1:54421, Studio http://127.0.0.1:54423, Mailpit (test emails) http://127.0.0.1:54424. Supabase ports are 544xx, not the default 543xx, because Windows reserves 54225–54324 on this machine.
 
-Seed logins (password `password123`): `admin@kauri.test` (company admin, authoring rights), `manager@kauri.test` (construction manager on Ponsonby), `site@kauri.test` (site manager on Ponsonby), `sub@kauri.test` (subcontractor guest on Hamilton, linked to Kiwi Plumbing), `other@other.test` (admin of a second company). Kauri has 8 trade directory companies, trade lists on both projects, a pending invite for `newstaff@kauri.test`, a published "Slab pre-pour" template, a "Ground floor slab" sheet on Ponsonby with mixed statuses, and two Hamilton sheets for checking what the subcontractor sees.
+Seed logins (password `password123`): `admin@kauri.test` (company admin, authoring rights), `manager@kauri.test` (construction manager on Ponsonby), `site@kauri.test` (site manager on Ponsonby), `sub@kauri.test` (subcontractor guest on Hamilton, linked to Kiwi Plumbing), `other@other.test` (admin of a second company). Kauri has 8 trade directory companies, trade lists on both projects, a pending invite for `newstaff@kauri.test`, a published "Slab pre-pour" template, a "Ground floor slab" sheet on Ponsonby with mixed statuses, and two Hamilton sheets for checking what the subcontractor sees. Sina Site has an overdue item (Electrical conduits, reminder sent yesterday) and one due later today (Starter bars); Mesh laps has a reminder in 2 days.
 
 Who can do what (enforced by RLS, see `supabase/migrations/`):
 - Company admins: everything in their company, including people, roles, authoring rights and the trade directory.
@@ -63,7 +64,9 @@ Who can do what (enforced by RLS, see `supabase/migrations/`):
 - Guests (subcontractors, viewers): only their own project, their own trade entry, and the site staff on it.
 - QA templates: only people with authoring rights create, edit and publish them.
 - QA sheets: admins and construction managers create sheets and add, edit, move or remove items. Site and H&S managers set any status, assign and set reminders. Subcontractors see their trade's sheets and items assigned to them or their trade, comment, and switch between Not started and In progress only. Viewers read only.
-- Item rules that RLS can't express (which fields each role may change) are in the `guard_qa_item_update` trigger. The history (`qa_events`) is written only by triggers.
+- Item rules that RLS can't express (which fields each role may change) are in the `guard_qa_item_update` trigger. The history (`qa_events`) is written only by triggers. People can only update the item columns the app edits (column grants); `reminder_due_at` is kept in step by the reminder trigger.
+- Reminders: set and cancelled only through `set_item_reminder` and `cancel_item_reminder` (managers and site staff). Visible with their item.
+- Notifications: people see only their own, about items they can still see, and can only mark them read. Preferences are their own.
 - Photos: anyone who can comment on an item (staff and subcontractors, not viewers) can add photos. The uploader or site staff can change a photo's trade. Only admins and construction managers can remove a photo, with a reason; it's hidden, never deleted. Stamp and evidence fields can't be changed (`guard_qa_photo_update`).
 
 ### Photos
@@ -72,6 +75,16 @@ Who can do what (enforced by RLS, see `supabase/migrations/`):
 - The browser only talks to Next: uploads go to `POST /api/photos`, and images load from `GET /api/photos/[id]/[stamped|original|thumb]`. Both run as the logged-in user, so RLS and storage policies apply.
 - Storage: private bucket `qa-photos`, files at `{company}/{project}/{item}/{photo}/{variant}.jpg`.
 - Upload queue (`src/components/photos/PhotoQueue.tsx`): retries 3 times (2s, 5s, 15s), then "Tap to retry"; waiting photos are kept in IndexedDB so a refresh doesn't lose them.
+
+### Reminders and notifications
+
+- **Who gets told is decided in the database** (`supabase/migrations/*_reminders_and_notifications.sql`). Triggers on items and comments call `notify_user`, which skips the person who made the change, checks `user_can_see_item` (the same rule as `can_see_item`, for any person) and their preferences, then adds an in-app `notifications` row and/or an `email_deliveries` row (the outbox).
+  - Assigned to a person or trade → in app and email. Item for your trade (assigned trade or item trade) marked Fail → its app users. Comment on your item → in app only.
+- **Reminders** (`qa_reminders`, one waiting per item): `process_due_reminders` sends to me, the assignee or both. Email-only trades get it at their directory contact and extra recipients. Passed, N/A or removed items are skipped and logged. Sent and skipped reminders are logged in the history.
+- **The job** (`src/lib/jobs/run.ts`, route `/api/cron/run` with `CRON_SECRET`): due reminders, the 7am NZ daily summary (sent between 7 and 10am, once per day, skipped if empty), then the outbox. pg_cron calls it every 5 minutes in production (README). After assigning or failing an item, the app also sends queued emails straight away (`sendEmailsSoon` with Next's `after`).
+- **No duplicates:** rows are taken with `for update skip locked`, dedupe keys are unique, and Resend gets the delivery id as its idempotency key.
+- **Email:** `src/lib/email/index.ts` is the one sender; providers in `src/lib/email/providers/`; wording in `templates.ts` (invites) and `notifications.ts` (reminders, assigned, trade fail, daily summary).
+- **NZ time:** `src/lib/time/nz.ts` (daylight saving, quick picks, overdue and due today). Overdue = reminder time passed and still Fail or In progress.
 
 ### Code layout
 
@@ -82,9 +95,10 @@ Who can do what (enforced by RLS, see `supabase/migrations/`):
 - `src/app/invite/[token]/`: accept an invite (works logged out)
 - `src/lib/supabase/`: Supabase clients. `admin.ts` uses the secret key and skips RLS: only use it after an RLS-checked step. `src/proxy.ts` refreshes the session and redirects logged-out visitors
 - `src/lib/data.ts`: server-side data helpers (current user, my projects, memberships, project access)
-- `src/lib/invites.ts`: create, resend and cancel invites. `src/lib/email.ts` sends email (Resend if `RESEND_API_KEY` is set, otherwise Mailpit); wording is in `src/lib/emails.ts`
+- `src/lib/invites.ts`: create, resend and cancel invites. `src/lib/email/` sends email (Resend if `RESEND_API_KEY` is set, otherwise Mailpit)
 - `src/components/actions.tsx`: small buttons, drop-downs and toggles that run a server action and show the result
-- `src/app/(app)/templates/`: template library and builder. `src/app/(app)/tasks/`: My tasks
+- `src/app/(app)/templates/`: template library and builder. `src/app/(app)/tasks/`: My tasks (Overdue and Due today first)
+- `src/app/(app)/notifications/`: Notifications page; `[id]/route.ts` marks one read and opens its item. `src/components/NotificationBell.tsx`: the bell. `src/app/(app)/account/`: My profile and notification settings
 - `src/app/(app)/projects/[projectId]/sheets/`: QA sheets list, new sheet, and the sheet page (`[sheetId]/SheetView.tsx` and friends). `items/`: the All items team QA list
 - `src/lib/qa/`: progress roll-up, status rules, filters and data loaders for QA
 - `e2e/`: Playwright end-to-end tests (`e2e/fixtures/` has test images)
